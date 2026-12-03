@@ -608,6 +608,13 @@ function openBasicMap(
   sizeCanvas();
   invalidate();
 
+  const clusterOf = (id: string, clusterId: number): { source: Source; cluster: Extract<Clustered, { kind: "cluster" }> } => {
+    const source = sources.get(id);
+    const found = source?.spec.cluster ? clustersAt(source, clusterZoomOf(clusterId)).find((c) => c.kind === "cluster" && c.clusterId === clusterId) : undefined;
+    if (!source || !found || found.kind !== "cluster") throw new Error(`[map] no cluster ${clusterId} in "${id}"`);
+    return { source, cluster: found };
+  };
+
   const port: MapPort = {
     kind: "basic",
     on: (event, handler) => {
@@ -646,11 +653,13 @@ function openBasicMap(
       invalidate();
     },
     clusterExpansionZoom: async (id, clusterId) => {
-      const source = sources.get(id);
-      const zoom = clusterZoomOf(clusterId);
-      const cluster = source?.spec.cluster ? clustersAt(source, zoom).find((c) => c.kind === "cluster" && c.clusterId === clusterId) : undefined;
-      if (!source || !cluster || cluster.kind !== "cluster") throw new Error(`[map] no cluster ${clusterId} in "${id}"`);
-      return expansionZoom(source.points, cluster.members, zoom, source.spec.clusterRadius ?? CLUSTER_RADIUS, source.spec.clusterMaxZoom ?? CLUSTER_MAX_ZOOM);
+      const { source, cluster } = clusterOf(id, clusterId);
+      return expansionZoom(source.points, cluster.members, clusterZoomOf(clusterId), source.spec.clusterRadius ?? CLUSTER_RADIUS, source.spec.clusterMaxZoom ?? CLUSTER_MAX_ZOOM);
+    },
+    clusterLeaves: async (id, clusterId) => {
+      const { source, cluster } = clusterOf(id, clusterId);
+      const members = new Set(cluster.members);
+      return source.points.filter((p) => members.has(p.id)).map((p) => fromUnit(p));
     },
     hasImage: (id) => images.has(id),
     addImage: (id, image, imageRatio) => {

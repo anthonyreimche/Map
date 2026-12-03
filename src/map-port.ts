@@ -40,6 +40,9 @@ export interface MapPort {
   setFilter(layerId: string, filter: unknown[] | boolean): void;
   setData(sourceId: string, data: object): void;
   clusterExpansionZoom(sourceId: string, clusterId: number): Promise<number>;
+  /** Where each photo in a cluster is. A rendered cluster's own position is
+   *  only as exact as the tile it was drawn from. */
+  clusterLeaves(sourceId: string, clusterId: number): Promise<LonLat[]>;
   hasImage(id: string): boolean;
   addImage(id: string, image: PinImage, pixelRatio: number): void;
   updateImage(id: string, image: PinImage): void;

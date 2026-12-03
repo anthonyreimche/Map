@@ -1,6 +1,6 @@
 import * as React from "react";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { LocationDialogHost } from "../src/LocationDialog";
 import { initRuntime } from "../src/rt";
 import { initStore, store, type LocationRequest } from "../src/store";
@@ -18,6 +18,7 @@ afterEach(() => cleanup());
 const ask = (request: LocationRequest) => act(() => store().getState().setLocationRequest(request));
 const field = () => screen.getByRole("textbox", { name: "Latitude, longitude" }) as HTMLInputElement;
 const type = (text: string) => fireEvent.change(field(), { target: { value: text } });
+const enter = () => fireEvent.keyDown(field(), { key: "Enter" });
 
 describe("Set location", () => {
   it("shows nothing until a location is asked for", () => {
@@ -40,7 +41,7 @@ describe("Set location", () => {
     const set = screen.getByRole("button", { name: "Set location" }) as HTMLButtonElement;
     expect(set.disabled).toBe(true);
     expect(screen.getByText("This is where the photo is now.")).toBeTruthy();
-    fireEvent.submit(field().form!);
+    enter();
     await flush();
     expect(h.relocated).toEqual([]);
     type("48.8584, 2.2945");
@@ -68,7 +69,7 @@ describe("Set location", () => {
     render(<LocationDialogHost />);
     ask({ ids: ["b"], initial: null });
     type("48.8584, 2.2945");
-    fireEvent.submit(field().form!);
+    enter();
     await flush();
     expect(h.relocated[0][0].exif).toMatchObject({ gpsLatitude: 48.8584, gpsLongitude: 2.2945 });
   });
@@ -80,7 +81,7 @@ describe("Set location", () => {
     type("Paris");
     expect(screen.getByText(/Not a location yet/)).toBeTruthy();
     expect((screen.getByRole("button", { name: "Set location" }) as HTMLButtonElement).disabled).toBe(true);
-    fireEvent.submit(field().form!);
+    enter();
     expect(h.relocated).toEqual([]);
   });
 
@@ -97,15 +98,8 @@ describe("Set location", () => {
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(screen.queryByRole("dialog")).toBeNull();
     ask({ ids: ["b"], initial: { lat: 1, lon: 2 } });
-    const reachedWindow = vi.fn();
-    window.addEventListener("keydown", reachedWindow);
-    try {
-      fireEvent.keyDown(field(), { key: "Escape" });
-    } finally {
-      window.removeEventListener("keydown", reachedWindow);
-    }
+    fireEvent.keyDown(field(), { key: "Escape" });
     expect(screen.queryByRole("dialog")).toBeNull();
-    expect(reachedWindow).not.toHaveBeenCalled();
     expect(h.relocated).toEqual([]);
   });
 
@@ -124,19 +118,24 @@ describe("Set location", () => {
     expect(store().getState().undo).toEqual([]);
   });
 
-  it("opens as a modal where the browser can, above every panel", () => {
-    const showModal = vi.fn(function (this: HTMLDialogElement) {
-      this.setAttribute("open", "");
-    });
-    Object.defineProperty(HTMLDialogElement.prototype, "showModal", { configurable: true, value: showModal });
-    try {
-      render(<LocationDialogHost />);
-      ask({ ids: ["b"], initial: null });
-      expect(showModal).toHaveBeenCalledTimes(1);
-      expect(screen.getByRole("dialog")).toBeTruthy();
-    } finally {
-      delete (HTMLDialogElement.prototype as { showModal?: unknown }).showModal;
-    }
+  it("opens in core's dialogue card, which a stray press outside it leaves open", () => {
+    render(<LocationDialogHost />);
+    ask({ ids: ["b"], initial: null });
+    type("48.8584");
+    fireEvent.click(screen.getByTestId("dialog-backdrop"));
+    expect(screen.getByRole("dialog", { name: "Set location" })).toBeTruthy();
+    expect(field().value).toBe("48.8584");
+  });
+
+  it("reads its status out in the kit's secondary text", () => {
+    render(<LocationDialogHost />);
+    ask({ ids: [], initial: null });
+    const status = screen.getByRole("status");
+    expect([status.textContent, status.getAttribute("data-kit"), status.getAttribute("data-tone")]).toEqual([
+      "No photos selected.",
+      "text",
+      "secondary",
+    ]);
   });
 
   it("drops the request when its host goes away, so it never reopens somewhere stale", () => {

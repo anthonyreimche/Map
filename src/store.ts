@@ -4,7 +4,7 @@
 import type { Bounds, GpsFix, LonLat } from "./geo";
 import { EMPTY_OVERLAY_DATA, overlayData, type OverlayData, type ValidOverlay } from "./overlays";
 import { api } from "./rt";
-import type { StoreApi } from "./safelight";
+import type { AppStore } from "./safelight";
 
 export interface UndoEntry {
   /** Button label, e.g. "Undo placing 3 photos". */
@@ -49,7 +49,6 @@ export interface MapState {
   undo: UndoEntry[];
   tileError: boolean;
   rendererLost: boolean;
-  error: string | null;
   commands: MapCommands | null;
   /** Ids to focus once the view mounts (a "Show on map" before the module was open). */
   pendingFocus: string[] | null;
@@ -69,7 +68,6 @@ export interface MapState {
   popUndo(): UndoEntry | undefined;
   setTileError(v: boolean): void;
   setRendererLost(v: boolean): void;
-  setError(message: string | null): void;
   setCommands(c: MapCommands | null): void;
   setPendingFocus(ids: string[] | null): void;
   setHandledActiveId(id: string | null): void;
@@ -78,9 +76,12 @@ export interface MapState {
   removeDialogHost(): void;
 }
 
+/** The id the Map registers its module under. */
+export const MODULE_ID = "map";
+
 export const UNDO_DEPTH = 20;
 
-let bound: StoreApi<MapState> | null = null;
+let bound: AppStore<MapState> | null = null;
 
 export function initStore(): void {
   bound = api.stores.create<MapState>((set, get) => ({
@@ -95,7 +96,6 @@ export function initStore(): void {
     undo: [],
     tileError: false,
     rendererLost: false,
-    error: null,
     commands: null,
     pendingFocus: null,
     handledActiveId: null,
@@ -115,7 +115,6 @@ export function initStore(): void {
     },
     setTileError: (tileError) => set({ tileError }),
     setRendererLost: (rendererLost) => set({ rendererLost }),
-    setError: (error) => set({ error }),
     setCommands: (commands) => set({ commands }),
     // The later, explicit request wins: a "Show on map" must not be undone by
     // an overlay fit that queued up while the Map wasn't showing.
@@ -127,7 +126,7 @@ export function initStore(): void {
   }));
 }
 
-export function store(): StoreApi<MapState> {
+export function store(): AppStore<MapState> {
   if (bound === null) throw new Error("[map] store() called before activate()");
   return bound;
 }

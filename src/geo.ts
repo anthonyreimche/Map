@@ -96,6 +96,19 @@ export function boundsOf(points: readonly LonLat[]): Bounds | null {
   return { west, south, east, north };
 }
 
+/** The tightest box around `points`, unpadded, so points that share one
+ *  position give a box of no size. Across the antimeridian `east` runs past
+ *  180, the form a map fits without wrapping the other way round the world. */
+export function spanOf(points: readonly LonLat[]): Bounds | null {
+  if (points.length === 0) return null;
+  const lats = points.map((p) => p.lat);
+  const lons = points.map((p) => p.lon);
+  const shifted = lons.map((lon) => (lon < 0 ? lon + 360 : lon));
+  const across = Math.max(...shifted) - Math.min(...shifted) < Math.max(...lons) - Math.min(...lons);
+  const xs = across ? shifted : lons;
+  return { west: Math.min(...xs), south: Math.min(...lats), east: Math.max(...xs), north: Math.max(...lats) };
+}
+
 export function photoFeatures<T extends Located & { id: string }>(
   photos: readonly T[],
   iconId: (id: string) => string,

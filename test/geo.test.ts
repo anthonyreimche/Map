@@ -6,6 +6,7 @@ import {
   inBounds,
   locationOf,
   photoFeatures,
+  spanOf,
   wrapLon,
 } from "../src/geo";
 import { located, photo } from "./harness";
@@ -71,6 +72,25 @@ describe("wrapLon / boundsFromMap", () => {
 
   it("clamps latitude", () => {
     expect(boundsFromMap(0, -95, 1, 95)).toEqual({ west: 0, south: -90, east: 1, north: 90 });
+  });
+});
+
+describe("spanOf", () => {
+  it("is null for no points", () => {
+    expect(spanOf([])).toBeNull();
+  });
+
+  it("keeps one shared position exact, with no padding", () => {
+    expect(spanOf([{ lon: 139.7454, lat: 35.6586 }, { lon: 139.7454, lat: 35.6586 }])).toEqual({
+      west: 139.7454,
+      south: 35.6586,
+      east: 139.7454,
+      north: 35.6586,
+    });
+  });
+
+  it("takes the short way across the antimeridian, east running past 180", () => {
+    expect(spanOf([{ lon: 179.5, lat: -17 }, { lon: -179.5, lat: -16 }])).toEqual({ west: 179.5, south: -17, east: 180.5, north: -16 });
   });
 });
 

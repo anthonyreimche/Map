@@ -54,6 +54,52 @@ describe("Toolbar", () => {
     expect(store().getState().undo).toEqual([]);
   });
 
+  describe("the app's undo key", () => {
+    const press = (target: Element | Window = window) => fireEvent.keyDown(target, { key: "z", code: "KeyZ", ctrlKey: true });
+
+    it("undoes the last placement in the Map", async () => {
+      render(<Toolbar />);
+      act(() => store().getState().pushUndo({ label: "Undo placing 1 photo", previous: new Map([["a", null]]) }));
+      expect(press()).toBe(false);
+      await flush();
+      expect(h.relocated[0][0].exif.gpsLatitude).toBeUndefined();
+      expect(store().getState().undo).toEqual([]);
+    });
+
+    it("leaves the key alone with nothing to undo", () => {
+      render(<Toolbar />);
+      expect(press()).toBe(true);
+    });
+
+    it("leaves the key alone while another module shows", async () => {
+      h.shown.module = "library";
+      render(<Toolbar />);
+      act(() => store().getState().pushUndo({ label: "Undo placing 1 photo", previous: new Map([["a", null]]) }));
+      expect(press()).toBe(true);
+      await flush();
+      expect(store().getState().undo).toHaveLength(1);
+    });
+
+    it("leaves a text field its own undo", async () => {
+      render(<Toolbar />);
+      act(() => store().getState().pushUndo({ label: "Undo placing 1 photo", previous: new Map([["a", null]]) }));
+      const field = document.body.appendChild(document.createElement("input"));
+      press(field);
+      await flush();
+      expect(store().getState().undo).toHaveLength(1);
+      field.remove();
+    });
+
+    it("stops listening once the Map closes", async () => {
+      const { unmount } = render(<Toolbar />);
+      unmount();
+      act(() => store().getState().pushUndo({ label: "Undo placing 1 photo", previous: new Map([["a", null]]) }));
+      press();
+      await flush();
+      expect(store().getState().undo).toHaveLength(1);
+    });
+  });
+
   it("undoLast is a no-op with an empty stack", async () => {
     await undoLast();
     expect(h.relocated).toEqual([]);
@@ -75,7 +121,7 @@ describe("Toolbar", () => {
     });
 
     expect(store().getState().undo).toHaveLength(1);
-    expect(store().getState().error).toBe("disk full");
+    expect(h.notices).toEqual([{ message: "disk full", tone: "error" }]);
     expect(screen.getByRole("button", { name: /Undo/ }).textContent).toBe("Undo placing 1 photo");
   });
 
@@ -90,6 +136,15 @@ describe("Toolbar", () => {
     h.own.module = "map";
     render(<Toolbar />);
     expect(screen.queryByLabelText("Filter Library to map view")).toBeNull();
+  });
+
+  // A block wrapper would set the inline-flex button on a text baseline, a few
+  // pixels below its neighbours, and make the row taller.
+  it("puts the Overlays button straight in the toolbar row, level with the others", () => {
+    store().getState().setOverlays([{ key: "k", label: "x", lines: [], points: [], bounds: null }]);
+    render(<Toolbar />);
+    const fit = screen.getByRole("button", { name: "Fit to photos" });
+    expect(screen.getByRole("button", { name: "Overlays" }).parentElement).toBe(fit.parentElement);
   });
 
   it("shows no Overlays button without overlays", () => {
@@ -107,7 +162,7 @@ describe("Toolbar", () => {
     render(<Toolbar />);
     fireEvent.click(screen.getByRole("button", { name: "Overlays" }));
     expect(screen.getByRole("menu")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Lisbon trip" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Lisbon trip" }));
     expect(fitToOverlay).toHaveBeenCalledWith("trips");
     expect(screen.queryByRole("menu")).toBeNull();
   });
@@ -118,22 +173,31 @@ describe("Toolbar", () => {
     store().getState().setOverlays([{ key: "trips", label: "", lines: [], points: [], bounds: null }]);
     render(<Toolbar />);
     fireEvent.click(screen.getByRole("button", { name: "Overlays" }));
-    const item = screen.getByRole("button", { name: "trips" });
+    const item = screen.getByRole("menuitem", { name: "trips" });
     expect(item.textContent).toBe("trips");
     expect(item.title).toBe("Fit the map to trips");
   });
 
-  it("closes the menu on Escape and on a click elsewhere", () => {
+  // Core's menu closes itself on Escape, an outside press and scroll; the
+  // toolbar only places it and takes no Escape of its own.
+  it("opens core's menu just under the Overlays button, and closes it on a second press", () => {
     store().getState().setOverlays([{ key: "k", label: "x", lines: [], points: [], bounds: null }]);
     render(<Toolbar />);
-    fireEvent.click(screen.getByRole("button", { name: "Overlays" }));
-    expect(h.escapes).toHaveLength(1);
-    act(() => h.escapes.at(-1)!());
-    expect(screen.queryByRole("menu")).toBeNull();
+    const button = screen.getByRole("button", { name: "Overlays" });
+    vi.spyOn(button, "getBoundingClientRect").mockReturnValue(new DOMRect(30, 40, 90, 22));
+    fireEvent.click(button);
+    const menu = screen.getByRole("menu");
+    expect([menu.style.left, menu.style.top]).toEqual(["30px", "64px"]);
     expect(h.escapes).toHaveLength(0);
-    fireEvent.click(screen.getByRole("button", { name: "Overlays" }));
-    fireEvent.pointerDown(document.body);
+    expect(button.getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(button);
     expect(screen.queryByRole("menu")).toBeNull();
+  });
+
+  it("leaves the photo counts to the status bar", () => {
+    store().getState().setCounts(2, 5, 1);
+    render(<Toolbar />);
+    expect(screen.queryByText(/photos have a location/)).toBeNull();
   });
 });
 

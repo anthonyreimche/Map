@@ -20,6 +20,7 @@ import { LocationDialogHost } from "../src/LocationDialog";
 import { PREF_KEYS } from "../src/prefs";
 import type { GridMenuItemContribution } from "../src/safelight";
 import { store } from "../src/store";
+import { STRIP_CSS } from "../src/UntaggedStrip";
 import { createHarness, located, photo, type Harness } from "./harness";
 import { createFakeChannel } from "./fake-channel";
 
@@ -61,7 +62,7 @@ describe("activate", () => {
     expect(h.gridFilters.get(FILTER_ID)!.test(photo({ id: "x" }))).toBe(true);
     expect(h.stylesheets.map((s) => s.id)).toEqual([STYLESHEET_ID]);
     expect(h.stylesheets[0].css).toContain(".maplibregl-map");
-    expect(h.stylesheets[0].css).toContain("::backdrop");
+    expect(h.stylesheets[0].css).toContain(STRIP_CSS);
     expect(h.settings[0].fields.map((f) => f.key)).toEqual([...PREF_KEYS]);
     expect(h.settings[0].fields.map((f) => f.key)).not.toContain("maxGapMinutes");
     expect(h.settings[0].keywords).not.toContain("gpx");
@@ -145,6 +146,18 @@ describe("activate", () => {
     await Promise.resolve();
     expect(h.relocated[0].map((p) => p.id)).toEqual(["a"]);
     expect(store().getState().undo[0].label).toBe("Undo removing 1 location");
+  });
+
+  // Remove location runs from the Library grid, where the Map isn't showing.
+  it("reports a Remove location that fails to write as an error notice", async () => {
+    h.catalog.setState({
+      relocatePhotos: async () => {
+        throw new Error("read-only folder");
+      },
+    });
+    h.menuItems.find((i) => i.id === MENU_REMOVE)!.onClick(["a"]);
+    for (let i = 0; i < 4; i++) await Promise.resolve();
+    expect(h.notices).toEqual([{ message: "read-only folder", tone: "error" }]);
   });
 
   it("deactivates without throwing", () => {

@@ -9,7 +9,7 @@ import { DND_PHOTOS, readDroppedIds } from "./dnd";
 import { exifTime } from "./exif-time";
 import { FILTER_ID, syncInViewFilter } from "./filter";
 import type { Bounds, LonLat } from "./geo";
-import { boundsOf, hasLocation, inBounds, locationOf, photoFeatures, wrapLon } from "./geo";
+import { boundsOf, hasLocation, inBounds, locationOf, photoFeatures, spanOf, wrapLon } from "./geo";
 import { catalogDeps, place } from "./geotag";
 import { LocationDialogHost } from "./LocationDialog";
 import {
@@ -145,7 +145,6 @@ export function MapView({ factory = defaultFactory, draw = drawPinFromUrl, pixel
   const overlayData = useMapStore((s) => s.overlayData);
   const tileError = useMapStore((s) => s.tileError);
   const rendererLost = useMapStore((s) => s.rendererLost);
-  const error = useMapStore((s) => s.error);
   const { onContextMenu, overlays } = api.catalog.usePhotoActions();
   const [hover, setHover] = React.useState<{ x: number; y: number; text: string } | null>(null);
   const [menu, setMenu] = React.useState<{ x: number; y: number; loc: LonLat } | null>(null);
@@ -472,10 +471,7 @@ export function MapView({ factory = defaultFactory, draw = drawPinFromUrl, pixel
   const markActiveHandled = () => store().getState().setHandledActiveId(catalog.getState().activePhotoId);
 
   const selectPin = (id: string, e: ReactMouseEvent) => {
-    const s = catalog.getState();
-    if (e.shiftKey) s.selectRange(id, locatedRef.current.map((p) => p.id));
-    else if (e.ctrlKey || e.metaKey) s.toggleSelect(id);
-    else s.select(id);
+    api.catalog.selectByClick(id, e, locatedRef.current.map((p) => p.id));
     markActiveHandled();
   };
 
@@ -497,10 +493,12 @@ export function MapView({ factory = defaultFactory, draw = drawPinFromUrl, pixel
     }
     const cluster = map.hitTest(pt.x, pt.y, [LAYER_CLUSTERS])[0];
     if (cluster && cluster.clusterId !== null) {
-      const at = { lon: cluster.lon, lat: cluster.lat };
-      void map
-        .clusterExpansionZoom(PHOTO_SOURCE, cluster.clusterId)
-        .then((z) => map.easeTo(at, z, EASE_MS / 2))
+      const id = cluster.clusterId;
+      void Promise.all([map.clusterExpansionZoom(PHOTO_SOURCE, id), map.clusterLeaves(PHOTO_SOURCE, id)])
+        .then(([z, leaves]) => {
+          const b = spanOf(leaves);
+          if (b) map.fitBounds(b, FIT_PADDING, z);
+        })
         // The cluster id is stale once the source's data has changed.
         .catch(() => {});
     }
@@ -531,15 +529,21 @@ export function MapView({ factory = defaultFactory, draw = drawPinFromUrl, pixel
   };
 
   const onMouseMove = (e: ReactMouseEvent) => {
-    // A held button is a pan: two hit tests per move would only slow it.
-    if (!map || !loaded || !overMap(e) || e.buttons !== 0) {
+    if (!map || !loaded || !overMap(e)) {
+      setHover(null);
+      return;
+    }
+    // A held button is a pan: two hit tests per move would only slow it. The
+    // inline cursor outranks MapLibre's own grabbing rule, so it is set here.
+    if (e.buttons !== 0) {
+      map.setCursor(api.cursors.resolve("panning"));
       setHover(null);
       return;
     }
     const pt = localPoint(e);
     const pin = map.hitTest(pt.x, pt.y, [LAYER_PINS])[0];
     const cluster = pin ? null : map.hitTest(pt.x, pt.y, [LAYER_CLUSTERS])[0];
-    map.setCursor(pin || cluster ? "pointer" : "");
+    map.setCursor(api.cursors.resolve(pin || cluster ? "pointer" : "pan"));
     const p = pin?.id ? byId.get(pin.id) : undefined;
     setHover(p ? { x: pt.x, y: pt.y, text: hoverText(p) } : null);
   };
@@ -557,12 +561,12 @@ export function MapView({ factory = defaultFactory, draw = drawPinFromUrl, pixel
     if (ids.length === 0) return;
     e.preventDefault();
     const loc = lonLatAt(map, localPoint(e));
-    void place(ids, { lat: loc.lat, lon: loc.lon }, catalogDeps()).catch((err: unknown) => store().getState().setError(errorText(err)));
+    void place(ids, { lat: loc.lat, lon: loc.lon }, catalogDeps()).catch((err: unknown) => api.ui.notify({ message: errorText(err), tone: "error" }));
   };
 
   const placeSelectedAt = (loc: LonLat) => {
     const ids = [...catalog.getState().selectedIds];
-    void place(ids, { lat: loc.lat, lon: loc.lon }, catalogDeps()).catch((err: unknown) => store().getState().setError(errorText(err)));
+    void place(ids, { lat: loc.lat, lon: loc.lon }, catalogDeps()).catch((err: unknown) => api.ui.notify({ message: errorText(err), tone: "error" }));
   };
 
   const reload = () => {
@@ -572,10 +576,10 @@ export function MapView({ factory = defaultFactory, draw = drawPinFromUrl, pixel
   };
 
   const selectedCount = selectedIds.size;
-  const { Button } = ui;
+  const { Button, Text } = ui;
   const { ContextMenu } = api.components;
   const basic = map?.kind === "basic";
-  const notice = error ?? (styleFailed ? "Map style failed to load" : tileError && !basic ? "Map tiles unavailable — offline?" : null);
+  const notice = styleFailed ? "Map style failed to load" : tileError && !basic ? "Map tiles unavailable — offline?" : null;
   const fatalNotice = initFailed ? "The map could not start." : rendererLost ? "The map renderer was lost." : null;
   const credits = basic ? LAND_ATTRIBUTION : ATTRIBUTION;
 
@@ -606,12 +610,10 @@ export function MapView({ factory = defaultFactory, draw = drawPinFromUrl, pixel
               borderRadius: 3,
               background: ui.tokens.surface1,
               border: `1px solid ${ui.tokens.border}`,
-              color: ui.tokens.textPrimary,
-              fontSize: 11,
               whiteSpace: "nowrap",
             }}
           >
-            {hover.text}
+            <Text>{hover.text}</Text>
           </div>
         )}
         {menu && (
@@ -650,15 +652,15 @@ export function MapView({ factory = defaultFactory, draw = drawPinFromUrl, pixel
               borderRadius: 3,
               background: ui.tokens.surface1,
               border: `1px solid ${ui.tokens.border}`,
-              color: ui.tokens.textSecondary,
-              fontSize: 11,
               display: "flex",
               gap: 8,
               alignItems: "center",
             }}
           >
-            <span>Basic map: the full map couldn't start here (it needs WebGL), so there are no streets. Pins, overlays and geotagging still work.</span>
-            <Button size="sm" variant="ghost" onClick={reload}>
+            <Text tone="secondary">
+              Basic map: the full map couldn't start here (it needs WebGL), so there are no streets. Pins, overlays and geotagging still work.
+            </Text>
+            <Button size="sm" variant="ghost" onClick={reload} style={{ flexShrink: 0, whiteSpace: "nowrap" }}>
               Try full map
             </Button>
           </div>
@@ -674,19 +676,12 @@ export function MapView({ factory = defaultFactory, draw = drawPinFromUrl, pixel
               borderRadius: 3,
               background: ui.tokens.surface1,
               border: `1px solid ${ui.tokens.border}`,
-              color: ui.tokens.textSecondary,
-              fontSize: 11,
               display: "flex",
               gap: 8,
               alignItems: "center",
             }}
           >
-            <span>{notice}</span>
-            {error && (
-              <Button size="sm" variant="ghost" onClick={() => store().getState().setError(null)}>
-                Dismiss
-              </Button>
-            )}
+            <Text tone="secondary">{notice}</Text>
           </div>
         )}
         {fatalNotice && (
@@ -700,11 +695,9 @@ export function MapView({ factory = defaultFactory, draw = drawPinFromUrl, pixel
               justifyContent: "center",
               gap: 8,
               background: ui.tokens.surface0,
-              color: ui.tokens.textSecondary,
-              fontSize: 12,
             }}
           >
-            <span>{fatalNotice}</span>
+            <Text tone="secondary">{fatalNotice}</Text>
             <Button size="sm" onClick={reload}>
               Reload map
             </Button>
@@ -718,20 +711,20 @@ export function MapView({ factory = defaultFactory, draw = drawPinFromUrl, pixel
             padding: "1px 5px",
             borderRadius: 3,
             background: `color-mix(in srgb, ${ui.tokens.surface0} 70%, transparent)`,
-            color: ui.tokens.textSecondary,
-            fontSize: 10,
             lineHeight: 1.4,
             whiteSpace: "nowrap",
           }}
         >
-          {credits.map((a, i) => (
-            <React.Fragment key={a.href}>
-              {i > 0 && " · "}
-              <a href={a.href} target="_blank" rel="noreferrer" style={{ color: "inherit" }}>
-                {a.label}
-              </a>
-            </React.Fragment>
-          ))}
+          <Text tone="secondary" size="xs">
+            {credits.map((a, i) => (
+              <React.Fragment key={a.href}>
+                {i > 0 && " · "}
+                <a href={a.href} target="_blank" rel="noreferrer" style={{ color: "inherit" }}>
+                  {a.label}
+                </a>
+              </React.Fragment>
+            ))}
+          </Text>
         </div>
       </div>
       {overlays}

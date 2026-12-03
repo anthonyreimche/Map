@@ -47,10 +47,12 @@ function fakePort(kind: MapPort["kind"] = "full") {
     setStyle: 0,
     easeTo: [] as [{ lon: number; lat: number }, number | null][],
     fitBounds: [] as Bounds[],
+    fitMaxZooms: [] as number[],
     addImage: [] as string[],
     updateImage: [] as string[],
     pixelRatios: [] as number[],
     hitTests: [] as [number, number][],
+    cursors: [] as string[],
   };
   let hits: RenderedHit[] = [];
   let bounds: Bounds = { west: -10, south: -10, east: 10, north: 10 };
@@ -81,6 +83,7 @@ function fakePort(kind: MapPort["kind"] = "full") {
       sourceData.set(id, data);
     },
     clusterExpansionZoom: async () => 9,
+    clusterLeaves: async () => [{ lon: 3, lat: 4 }],
     hasImage: (id) => {
       if (removed) afterRemove.push(`hasImage:${id}`);
       return images.has(id);
@@ -96,13 +99,16 @@ function fakePort(kind: MapPort["kind"] = "full") {
     },
     setStyle: () => void calls.setStyle++,
     easeTo: (c, z) => void calls.easeTo.push([c, z]),
-    fitBounds: (b) => void calls.fitBounds.push(b),
+    fitBounds: (b, _padding, maxZoom) => {
+      calls.fitBounds.push(b);
+      calls.fitMaxZooms.push(maxZoom);
+    },
     getBounds: () => bounds,
     getCenter: () => ({ lon: 0, lat: 0 }),
     getZoom: () => 3,
     unproject: () => unprojected,
     hitTest: (x, y, layers) => (calls.hitTests.push([x, y]), hits).filter((h) => layers.includes(h.layer)),
-    setCursor: () => {},
+    setCursor: (c) => void calls.cursors.push(c),
     setPixelRatio: (r) => void calls.pixelRatios.push(r),
     remove: () => void (removed = true),
   };
@@ -331,6 +337,28 @@ describe("MapView", () => {
     expect([...h.catalog.getState().selectedIds].sort()).toEqual(["a", "c"]);
   });
 
+  it("takes a pin click as core takes a click in a photo surface, over the located photos' order", async () => {
+    const canvas = await mount();
+    fake.hit(pinHit("c"));
+    fireEvent.pointerDown(canvas, { clientX: 10, clientY: 10 });
+    fireEvent.click(canvas, { clientX: 10, clientY: 10, shiftKey: true });
+    expect(h.selectClicks).toEqual([{ id: "c", orderedIds: ["a", "c"] }]);
+  });
+
+  it("sets the hover name, the notices and the credits in the kit's text", async () => {
+    const canvas = await mount();
+    fake.hit(pinHit("c"));
+    fireEvent.mouseMove(canvas, { clientX: 5, clientY: 5, buttons: 0 });
+    expect(screen.getByText("c.NEF").getAttribute("data-kit")).toBe("text");
+    act(() => store().getState().setTileError(true));
+    const notice = within(screen.getByRole("status")).getByText("Map tiles unavailable — offline?");
+    expect([notice.getAttribute("data-kit"), notice.getAttribute("data-tone")]).toEqual(["text", "secondary"]);
+    const credit = screen.getByRole("link", { name: ATTRIBUTION[0].label }).closest("[data-kit='text']");
+    expect(credit?.getAttribute("data-size")).toBe("xs");
+    fake.fire("webglcontextlost");
+    expect(screen.getByText("The map renderer was lost.").getAttribute("data-kit")).toBe("text");
+  });
+
   it("names the photo under the pointer, but not while a drag pans the map", async () => {
     const canvas = await mount();
     fake.hit(pinHit("c"));
@@ -338,6 +366,21 @@ describe("MapView", () => {
     expect(screen.queryByText("c.NEF")).toBeNull();
     fireEvent.mouseMove(canvas, { clientX: 5, clientY: 5, buttons: 0 });
     expect(screen.getByText("c.NEF")).toBeTruthy();
+  });
+
+  it("shows core's cursors over the map: pointer on a pin or cluster, pan elsewhere, panning while held", async () => {
+    const canvas = await mount();
+    fake.hit(pinHit("c"));
+    fireEvent.mouseMove(canvas, { clientX: 5, clientY: 5, buttons: 0 });
+    expect(fake.calls.cursors.at(-1)).toBe("cursor:pointer");
+    fake.hit({ layer: LAYER_CLUSTERS, id: null, clusterId: 7, lon: 3, lat: 4 });
+    fireEvent.mouseMove(canvas, { clientX: 5, clientY: 5, buttons: 0 });
+    expect(fake.calls.cursors.at(-1)).toBe("cursor:pointer");
+    fake.hit(null);
+    fireEvent.mouseMove(canvas, { clientX: 5, clientY: 5, buttons: 0 });
+    expect(fake.calls.cursors.at(-1)).toBe("cursor:pan");
+    fireEvent.mouseMove(canvas, { clientX: 6, clientY: 5, buttons: 1 });
+    expect(fake.calls.cursors.at(-1)).toBe("cursor:panning");
   });
 
   it("opens the photo in Develop on double-click", async () => {
@@ -354,7 +397,40 @@ describe("MapView", () => {
     fireEvent.pointerDown(canvas, { clientX: 5, clientY: 5 });
     fireEvent.click(canvas, { clientX: 5, clientY: 5 });
     await flush();
-    expect(fake.calls.easeTo.pop()).toEqual([{ lon: 3, lat: 4 }, 9]);
+    expect(fake.calls.fitBounds.pop()).toEqual({ west: 3, south: 4, east: 3, north: 4 });
+    expect(fake.calls.fitMaxZooms.pop()).toBe(9);
+  });
+
+  // MapLibre reports a cluster where its low-zoom tile put it, which at the
+  // expansion zoom can be wider than the whole view (Tokyo: 1.8 km off).
+  it("zooms into a cluster where its photos are, not where the rendered cluster sits", async () => {
+    fake.port.clusterExpansionZoom = async () => 18;
+    fake.port.clusterLeaves = async () => [
+      { lon: 139.7454, lat: 35.6586 },
+      { lon: 139.7454, lat: 35.6586 },
+    ];
+    const canvas = await mount();
+    fake.hit({ layer: LAYER_CLUSTERS, id: null, clusterId: 7, lon: 139.74609, lat: 35.67515 });
+    fireEvent.pointerDown(canvas, { clientX: 5, clientY: 5 });
+    fireEvent.click(canvas, { clientX: 5, clientY: 5 });
+    await flush();
+    expect(fake.calls.easeTo).toEqual([]);
+    expect(fake.calls.fitBounds.pop()).toEqual({ west: 139.7454, south: 35.6586, east: 139.7454, north: 35.6586 });
+    expect(fake.calls.fitMaxZooms.pop()).toBe(18);
+  });
+
+  it("fits a cluster's spread-out photos within its expansion zoom", async () => {
+    fake.port.clusterLeaves = async () => [
+      { lon: 2, lat: 48 },
+      { lon: 2.5, lat: 48.4 },
+    ];
+    const canvas = await mount();
+    fake.hit({ layer: LAYER_CLUSTERS, id: null, clusterId: 7, lon: 2.3, lat: 48.1 });
+    fireEvent.pointerDown(canvas, { clientX: 5, clientY: 5 });
+    fireEvent.click(canvas, { clientX: 5, clientY: 5 });
+    await flush();
+    expect(fake.calls.fitBounds.pop()).toEqual({ west: 2, south: 48, east: 2.5, north: 48.4 });
+    expect(fake.calls.fitMaxZooms.pop()).toBe(9);
   });
 
   it("ignores a cluster that is gone by the time its expansion zoom is asked for", async () => {
@@ -362,12 +438,14 @@ describe("MapView", () => {
       throw new Error("No cluster with the specified id.");
     };
     const canvas = await mount();
+    fake.calls.fitBounds.length = 0;
     fake.hit({ layer: LAYER_CLUSTERS, id: null, clusterId: 7, lon: 3, lat: 4 });
     fireEvent.pointerDown(canvas, { clientX: 5, clientY: 5 });
     fireEvent.click(canvas, { clientX: 5, clientY: 5 });
     await flush();
     await flush();
     expect(fake.calls.easeTo).toEqual([]);
+    expect(fake.calls.fitBounds).toEqual([]);
   });
 
   it("places dropped photos where they land", async () => {
@@ -376,6 +454,22 @@ describe("MapView", () => {
     await flush();
     expect(h.relocated[0].map((p) => [p.id, p.exif.gpsLatitude, p.exif.gpsLongitude])).toEqual([["b", 48.85, 2.35]]);
     expect(store().getState().undo.length).toBe(1);
+  });
+
+  // The write may fail with the Map out of sight, so the error goes to core's
+  // notices, not a bar inside the view.
+  it("reports a drop that fails to write as an error notice", async () => {
+    const canvas = await mount();
+    h.catalog.setState({
+      relocatePhotos: async () => {
+        throw new Error("disk full");
+      },
+    });
+    fireEvent.drop(canvas, { dataTransfer: { types: [DND_PHOTOS], getData: () => JSON.stringify(["b"]) } });
+    await flush();
+    await flush();
+    expect(h.notices).toEqual([{ message: "disk full", tone: "error" }]);
+    expect(screen.queryByRole("status")).toBeNull();
   });
 
   it("stores a drop on a world copy at its longitude within ±180", async () => {
@@ -883,7 +977,7 @@ describe("MapView", () => {
   it("backs the credit with a translucent surface that also works with core's CSS-variable tokens", async () => {
     initRuntime({ ...h.api, ui: { ...h.api.ui, tokens: { ...h.api.ui.tokens, surface0: "var(--color-surface-0)" } } });
     await mount();
-    const credit = screen.getByRole("link", { name: ATTRIBUTION[0].label }).parentElement!;
+    const credit = screen.getByRole("link", { name: ATTRIBUTION[0].label }).closest("[data-kit='text']")!.parentElement!;
     expect(credit.style.background).toBe("color-mix(in srgb, var(--color-surface-0) 70%, transparent)");
   });
 
@@ -996,12 +1090,23 @@ describe("MapView", () => {
       await flush();
       basic.fire("ready");
       expect(screen.getByRole("note").textContent).toContain("Basic map");
+      expect(within(screen.getByRole("note")).getByText(/^Basic map/).getAttribute("data-tone")).toBe("secondary");
       fireEvent.click(within(screen.getByRole("note")).getByRole("button", { name: "Try full map" }));
       await flush();
       fake.fire("ready");
       expect(created).toBe(2);
       expect(basic.removed()).toBe(true);
       expect(screen.queryByRole("note")).toBeNull();
+    });
+
+    it("keeps Try full map on one line beside the long note", async () => {
+      fake = fakePort("basic");
+      render(<MapView factory={async () => fake.port} draw={async () => img} pixelRatio={1} />);
+      await flush();
+      fake.fire("ready");
+      const tryFull = within(screen.getByRole("note")).getByRole("button", { name: "Try full map" });
+      expect(tryFull.style.flexShrink).toBe("0");
+      expect(tryFull.style.whiteSpace).toBe("nowrap");
     });
 
     it("drops a tile notice left by an earlier full map", async () => {

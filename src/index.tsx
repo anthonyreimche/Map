@@ -7,7 +7,7 @@ import { closeFocusChannel, openFocusChannel, postFocusRequest, type FocusChanne
 import { syncInViewFilter } from "./filter";
 import { hasLocation, locationOf } from "./geo";
 import { catalogDeps, removeLocation } from "./geotag";
-import { DIALOG_CSS, LocationDialogHost } from "./LocationDialog";
+import { LocationDialogHost } from "./LocationDialog";
 import { MapView } from "./MapView";
 import { receiveOverlays, resetOverlays } from "./overlay-watch";
 import { OVERLAYS_DESCRIPTION, OVERLAYS_VAR, type MapOverlays } from "./overlays";
@@ -15,11 +15,11 @@ import { SETTINGS_FIELDS } from "./prefs";
 import { initRuntime } from "./rt";
 import type { ModuleLayoutDef, SafelightAPI } from "./safelight";
 import { StatusBar } from "./StatusBar";
-import { initStore, store } from "./store";
+import { MODULE_ID, initStore, store } from "./store";
 import { isDetachedWindow } from "./Toolbar";
-import { UntaggedStrip } from "./UntaggedStrip";
+import { STRIP_CSS, UntaggedStrip } from "./UntaggedStrip";
 
-export const MODULE_ID = "map";
+export { MODULE_ID };
 export const PANEL_UNTAGGED = "map.untagged";
 /** GPS Track's panel (a separate extension). Named here only as a placement
  *  hint for Map's default layout: when GPS Track isn't installed, a fresh
@@ -75,7 +75,7 @@ export function activate(host: SafelightAPI, options: ActivateOptions = {}): voi
   // GHSA-jrc7-96c5-q579 (a critical XSS in that control's use of
   // `DOM.sanitize()`, fixed only in 6.4.1+) is never reached either way. See
   // the README's Maintenance notes.
-  host.registerStylesheet({ id: STYLESHEET_ID, css: `${maplibreCss}\n${DIALOG_CSS}` });
+  host.registerStylesheet({ id: STYLESHEET_ID, css: `${maplibreCss}\n${STRIP_CSS}` });
 
   host.registerModule({
     id: MODULE_ID,
@@ -162,7 +162,7 @@ export function activate(host: SafelightAPI, options: ActivateOptions = {}): voi
     enabled: (ids) => photosOf(host, ids).some(hasLocation),
     onClick: (ids) => {
       void removeLocation(ids, catalogDeps()).catch((e: unknown) =>
-        store().getState().setError(e instanceof Error ? e.message : String(e)),
+        host.ui.notify({ message: e instanceof Error ? e.message : String(e), tone: "error" }),
       );
     },
   });

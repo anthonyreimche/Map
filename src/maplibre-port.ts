@@ -29,12 +29,16 @@ import type { GeoJSON, Point } from "geojson";
 import { boundsFromMap } from "./geo";
 import { keepPhotoLayers } from "./map-layers";
 import type { MapFactory, MapPort, RenderedHit } from "./map-port";
+import type { MapStyle } from "./style";
+
+// MapStyle is the port's own subset, also drawn by the basic map, so it stays free of maplibre's types.
+const toSpec = (style: MapStyle): StyleSpecification => style as unknown as StyleSpecification;
 
 export const maplibreFactory: MapFactory = async (container, style, center, zoom, pixelRatio) => {
   const maplibregl = await import("maplibre-gl");
   const map = new maplibregl.Map({
     container,
-    style: style as unknown as StyleSpecification,
+    style: toSpec(style),
     center: [center.lon, center.lat],
     zoom,
     pixelRatio,
@@ -73,14 +77,10 @@ export const maplibreFactory: MapFactory = async (container, style, center, zoom
       if (ready) handler();
       else waiting.push(handler);
     },
-    // A source-originated error bubbles up through Style → Map with a
-    // sourceId merged onto the event (MapLibre's Evented forwards a
-    // TileManager's own events to its parent with { isSourceLoaded, source,
-    // sourceId }); that merge isn't reflected in MapLibre's own ErrorEvent
-    // type, so the field is read via a narrow cast rather than a formal one.
+    // MapLibre merges a sourceId onto a forwarded source error without typing it.
     onError: (handler) =>
       void map.on("error", (e) => {
-        const sourceId = (e as unknown as { sourceId?: string }).sourceId;
+        const sourceId = "sourceId" in e && typeof e.sourceId === "string" ? e.sourceId : undefined;
         handler(sourceId, e.error?.message ?? "map error");
       }),
     onSourceLoaded: (handler) =>
@@ -104,12 +104,20 @@ export const maplibreFactory: MapFactory = async (container, style, center, zoom
       lost
         ? Promise.reject(new Error("the map renderer was lost"))
         : (geojson(id)?.getClusterExpansionZoom(clusterId) ?? Promise.resolve(map.getZoom())),
+    clusterLeaves: async (id, clusterId) => {
+      if (lost) throw new Error("the map renderer was lost");
+      const leaves = (await geojson(id)?.getClusterLeaves(clusterId, Infinity, 0)) ?? [];
+      return leaves.map((f) => {
+        const [lon, lat] = (f.geometry as Point).coordinates;
+        return { lon, lat };
+      });
+    },
     hasImage: (id) => !lost && map.hasImage(id),
     addImage: (id, image, ratio) => live(() => map.addImage(id, image, { pixelRatio: ratio })),
     updateImage: (id, image) => live(() => map.updateImage(id, image)),
     setStyle: (next) =>
       live(() =>
-        map.setStyle(next as unknown as StyleSpecification, {
+        map.setStyle(toSpec(next), {
           transformStyle: (prev, nextStyle) => keepPhotoLayers(prev, nextStyle),
         }),
       ),

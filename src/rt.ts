@@ -2,11 +2,11 @@
 // React.createElement, resolved against the `React` re-exported here — the
 // instance the host injects at activate(). A second React would break hooks.
 
-import type { SafelightAPI, UiKit } from "./safelight";
+import type { SafelightAPI } from "./safelight";
 
 export let React!: typeof import("react");
 export let api!: SafelightAPI;
-export let ui!: UiKit;
+export let ui!: SafelightAPI["ui"];
 
 export function initRuntime(host: SafelightAPI): void {
   api = host;

@@ -15,10 +15,10 @@ draw on it.
   (Shift/Ctrl extend), double-click opens Develop, right-click shows the
   Library's photo menu, clicking a cluster zooms into it. When the selection
   changes elsewhere, the map flies to the active photo (Preferences ▸ Map).
-- **Geotag.** The **Untagged** strip at the bottom lists visible photos with
+- **Geotag.** The **Map** panel along the bottom lists visible photos with
   no location. Drag one (or a selection) onto the map, or right-click the map
-  for *Place selected photos here*. **Undo** in the toolbar reverses the last
-  change for the session. The Library menu gains *Show on map* and *Remove
+  for *Place selected photos here*. **Undo** in the toolbar, or the app's undo
+  key (Ctrl+Z unless rebound), reverses the last change for the session. The Library menu gains *Show on map* and *Remove
   location*.
 - **Set location…** (the photo menu, and the map's right-click menu) takes
   coordinates typed or pasted from any map, with no map needed: `48.8584,
@@ -113,7 +113,7 @@ Install from the SafeLight **Extensions** window and restart when asked:
 SafeLight only allows the declared network origin after a restart, and until
 then the map shows pins over a blank basemap. Build from source with
 `npm install --legacy-peer-deps && npm run build` (outputs `dist/index.js`).
-Needs SafeLight 3.0.1 or later.
+Needs SafeLight 3.2.9 or later.
 
 Loading this folder through Developer Tools ▸ Extensions works the same way:
 SafeLight reads the declared origin from the folder when it starts, so restart
@@ -146,10 +146,9 @@ recording 2D context. MapLibre's own rendering is verified in the app.
 - The basic map (`canvas-port.ts`) draws our layers by reading their specs
   through `style-eval.ts`, which knows only the expressions `map-layers.ts`
   uses and throws on any other; its coverage test fails if a spec grows one.
-- Set location is a native `<dialog>` (top layer, above every panel). Core's
-  global shortcuts stand down for keys inside an open `<dialog>`
-  (`inNativeDialog` in core's keybindings store); on a core without that,
-  Escape in the dialogue can also leave a Develop tool behind it.
+- Set location is core's dialogue card (`api.components.Dialog`), which
+  pauses the app's shortcuts while it is up. A press outside it leaves it
+  open, so typed coordinates aren't lost to a stray click.
 - `src/land-110m.ts` is generated from Natural Earth's 1:110m land polygons
   (v5.1.2, public domain) by `node scripts/build-land.mjs
   ne_110m_land.geojson`; the script names the source file.
@@ -164,7 +163,6 @@ recording 2D context. MapLibre's own rendering is verified in the app.
 
 ## Licence
 
-MIT. No code from darktable, digiKam or Lightroom is involved; MapLibre GL is
-BSD-3, OpenFreeMap's tiles carry the OpenStreetMap ODbL attribution shown in
-the map's corner, and the basic map's coastlines are Natural Earth's (public
-domain), credited there.
+MIT. MapLibre GL is BSD-3, OpenFreeMap's tiles carry the OpenStreetMap ODbL
+attribution shown in the map's corner, and the basic map's coastlines are
+Natural Earth's (public domain), credited there.

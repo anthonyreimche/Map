@@ -389,6 +389,21 @@ describe("the basic map", () => {
     m.step();
     addPhotos(m.port);
     await expect(m.port.clusterExpansionZoom(PHOTO_SOURCE, 999)).rejects.toThrow();
+    await expect(m.port.clusterLeaves(PHOTO_SOURCE, 999)).rejects.toThrow();
+  });
+
+  it("lists a cluster's photos at their own positions", async () => {
+    const m = await openMap({ center: { lon: 3, lat: 47.5 }, zoom: 5 });
+    m.step();
+    addPhotos(m.port);
+    m.step();
+    const at = m.screenOf({ lon: 2.295, lat: 48.85 });
+    const [hit] = m.port.hitTest(at.x, at.y, [LAYER_CLUSTERS]);
+    const leaves = await m.port.clusterLeaves(PHOTO_SOURCE, hit.clusterId!);
+    expect(leaves).toHaveLength(2);
+    expect(leaves[0].lon).toBeCloseTo(2.29, 9);
+    expect(leaves[1].lon).toBeCloseTo(2.3, 9);
+    for (const l of leaves) expect(l.lat).toBeCloseTo(48.85, 9);
   });
 
   it("writes cluster counts in a local font, needing no font server", async () => {

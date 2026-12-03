@@ -43,7 +43,15 @@ const { FakeMap, maps } = vi.hoisted(() => {
       this.fire("webglcontextlost");
     }
     getSource() {
-      return this.styled({ setData: () => {}, getClusterExpansionZoom: async () => 5 });
+      return this.styled({
+        setData: () => {},
+        getClusterExpansionZoom: async () => 5,
+        getClusterLeaves: async (_id: number, limit: number) =>
+          [
+            { type: "Feature", geometry: { type: "Point", coordinates: [139.7454, 35.6586] }, properties: { id: "a" } },
+            { type: "Feature", geometry: { type: "Point", coordinates: [139.7455, 35.6587] }, properties: { id: "b" } },
+          ].slice(0, limit),
+      });
     }
     addSource() {
       this.styled(null);
@@ -153,6 +161,16 @@ describe("maplibreFactory", () => {
     expect(port.hasImage("pin:a")).toBe(false);
     expect(port.hitTest(1, 1, ["photos-pins"])).toEqual([]);
     await expect(port.clusterExpansionZoom("photos", 1)).rejects.toThrow();
+    await expect(port.clusterLeaves("photos", 1)).rejects.toThrow();
+  });
+
+  it("reads every photo of a cluster at its exact position", async () => {
+    const port = await open();
+    last().fire("style.load");
+    expect(await port.clusterLeaves("photos", 1)).toEqual([
+      { lon: 139.7454, lat: 35.6586 },
+      { lon: 139.7455, lat: 35.6587 },
+    ]);
   });
 
   it("passes the context's restoration on", async () => {

@@ -1,15 +1,19 @@
 import * as React from "react";
 import { create } from "zustand";
 import type {
+  ActiveIdState,
+  AppStore,
   ButtonProps,
   CatalogPhoto,
   CatalogState,
   ContextMenuProps,
+  DialogProps,
   FieldProps,
   GridFilterContribution,
   GridMenuItemContribution,
   KeyActionContribution,
   ModuleContribution,
+  NoticeOptions,
   NumberInputProps,
   PanelContribution,
   RowProps,
@@ -18,14 +22,15 @@ import type {
   SettingsContribution,
   SlotContribution,
   StackProps,
-  StoreApi,
   StylesheetContribution,
   TextInputProps,
-  ThemeStoreState,
+  TextProps,
   ThumbnailProps,
   ToggleProps,
+  UIKit,
   UIState,
-  UiKit,
+  UITokens,
+  VirtualGridProps,
 } from "../src/safelight";
 import { act } from "@testing-library/react";
 import { createFakeVariables, type FakeVariables } from "./fake-variables";
@@ -33,15 +38,23 @@ import { createFakeVariables, type FakeVariables } from "./fake-variables";
 export function photo(over: Partial<CatalogPhoto> & { id: string }): CatalogPhoto {
   return {
     filename: `${over.id}.NEF`,
+    relPath: `${over.id}.NEF`,
+    folder: "",
+    directoryHandle: null,
+    fileHandle: null,
     thumbnailBlob: null,
     thumbnailUrl: null,
     width: 6000,
     height: 4000,
+    fileSize: 0,
+    mimeType: "image/x-nikon-nef",
     rating: 0,
     colorLabel: "none",
     flag: "none",
+    rotation: 0,
     keywords: [],
     dateCreated: 0,
+    dateImported: 0,
     exif: {},
     ...over,
   };
@@ -58,8 +71,8 @@ export async function flush(): Promise<void> {
   });
 }
 
-const Button = ({ children, onClick, disabled, title, "aria-label": ariaLabel, active, type = "button" }: ButtonProps) => (
-  <button type={type} onClick={onClick} disabled={disabled} title={title} aria-label={ariaLabel} aria-pressed={active}>
+const Button = ({ children, onClick, disabled, title, "aria-label": ariaLabel, active, type = "button", style }: ButtonProps) => (
+  <button type={type} onClick={onClick} disabled={disabled} title={title} aria-label={ariaLabel} aria-pressed={active} style={style}>
     {children}
   </button>
 );
@@ -90,8 +103,17 @@ const Section = ({ title, right, children }: SectionProps) => (
 );
 const Row = ({ children }: RowProps) => <div>{children}</div>;
 const Stack = ({ children }: StackProps) => <div>{children}</div>;
+const Text = ({ tone = "primary", size = "sm", role, title, children }: TextProps) => (
+  <span data-kit="text" data-tone={tone} data-size={size} role={role} title={title}>
+    {children}
+  </span>
+);
 
-const ui: Omit<UiKit, "onEscape"> = {
+type FakeUi = Pick<UIKit, "Button" | "Toggle" | "NumberInput" | "TextInput" | "Field" | "Section" | "Row" | "Stack" | "Text"> & {
+  tokens: Partial<Record<keyof UITokens, string>>;
+};
+
+const ui: FakeUi = {
   Button,
   Toggle,
   NumberInput,
@@ -100,6 +122,7 @@ const ui: Omit<UiKit, "onEscape"> = {
   Section,
   Row,
   Stack,
+  Text,
   tokens: {
     surface0: "#525252",
     surface1: "#5e5e5e",
@@ -115,11 +138,12 @@ const ui: Omit<UiKit, "onEscape"> = {
   },
 };
 
-const Thumbnail = ({ photo: p, selected, active, onClick, onDoubleClick, onContextMenu, onDragStart }: ThumbnailProps) => (
+const Thumbnail = React.memo(({ photo: p, selected, active, size, onClick, onDoubleClick, onContextMenu, onDragStart }: ThumbnailProps) => (
   <div
     data-photo-id={p.id}
     data-selected={selected}
     data-active={active}
+    data-size={size}
     draggable={!!onDragStart}
     onClick={(e) => onClick(p.id, e)}
     onDoubleClick={onDoubleClick ? () => onDoubleClick(p.id) : undefined}
@@ -128,7 +152,59 @@ const Thumbnail = ({ photo: p, selected, active, onClick, onDoubleClick, onConte
   >
     {p.filename}
   </div>
-);
+));
+
+// Core's VirtualGrid windows the cells to its viewport; jsdom has no layout,
+// so this mounts every cell at the size a 112 px tall strip works out to.
+const FAKE_VIEWPORT = { width: 600, height: 112 };
+const cellSize = (size: VirtualGridProps<unknown>["cellHeight"]) => (typeof size === "function" ? size(FAKE_VIEWPORT) : size);
+function VirtualGrid<T>({ items, direction, cellWidth, cellHeight, rows, gap, padding, renderCell, getKey, className, "aria-label": ariaLabel }: VirtualGridProps<T>) {
+  const cell = { width: cellSize(cellWidth ?? 0), height: cellSize(cellHeight) };
+  return (
+    <div
+      data-kit="virtual-grid"
+      data-direction={direction}
+      data-rows={rows}
+      data-gap={gap}
+      data-padding={padding}
+      className={className}
+      aria-label={ariaLabel}
+    >
+      {items.map((item, i) => (
+        <div key={getKey(item)}>{renderCell(item, i, cell)}</div>
+      ))}
+    </div>
+  );
+}
+
+// Core's Dialog, minus its portal, focus trap and shortcut pause: Esc closes, Enter submits
+// unless a button has the key, and a backdrop press closes only when allowed.
+function Dialog({ title, labelledBy, onClose, onSubmit, width, footer, dismissOnBackdrop = true, children }: DialogProps) {
+  const titleId = React.useId();
+  return (
+    <div data-testid="dialog-backdrop" onClick={(e) => e.target === e.currentTarget && dismissOnBackdrop && onClose()}>
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={title === undefined ? labelledBy : titleId}
+        data-width={width}
+        onKeyDown={(e) => {
+          if (e.key === "Escape") {
+            e.preventDefault();
+            onClose();
+          } else if (e.key === "Enter" && onSubmit && !(e.target instanceof HTMLButtonElement)) {
+            e.preventDefault();
+            onSubmit();
+          }
+        }}
+      >
+        {title !== undefined && <div id={titleId}>{title}</div>}
+        {children}
+        {footer}
+      </div>
+    </div>
+  );
+}
 
 const ContextMenu = ({ x, y, items, onClose }: ContextMenuProps) => (
   <div role="menu" style={{ position: "fixed", left: x, top: y }}>
@@ -140,6 +216,7 @@ const ContextMenu = ({ x, y, items, onClose }: ContextMenuProps) => (
           key={item.label}
           role="menuitem"
           disabled={item.disabled}
+          title={"title" in item && typeof item.title === "string" ? item.title : undefined}
           onClick={() => {
             item.onClick();
             onClose();
@@ -167,19 +244,58 @@ export interface Harness {
   navigations: string[];
   /** The module this window was popped out for, as navigation.ownModule() answers; null in the main window. */
   own: { module: string | null };
+  /** The module this window shows, as navigation.current() answers. */
+  shown: { module: string };
   /** The handlers api.ui.onEscape holds now, the newest last. */
   escapes: (() => void)[];
+  /** Every api.ui.notify call, in order. */
+  notices: (string | NoticeOptions)[];
+  /** Every api.catalog.selectByClick call: the photo and its surface's order. */
+  selectClicks: { id: string; orderedIds: readonly string[] }[];
   requested: string[];
   relocated: CatalogPhoto[][];
   values: Map<string, unknown>;
-  // The slice's own StoreApi<T>, not zustand's: `typeof create<T>` resolves to
-  // zustand's curried overload here, whose ReturnType is a function, not a store.
-  catalog: StoreApi<CatalogState>;
-  theme: StoreApi<ThemeStoreState>;
+  catalog: AppStore<CatalogState>;
+  theme: AppStore<ActiveIdState>;
   contextMenus: string[];
   /** Shared by every harness given the same instance, to test two extensions against one set of variables. */
   variables: FakeVariables;
 }
+
+type FakeCatalogState = Pick<
+  CatalogState,
+  "photos" | "selectedIds" | "activePhotoId" | "select" | "toggleSelect" | "selectRange" | "setActivePhoto" | "setRating" | "relocatePhotos"
+>;
+
+type FakeApi = Pick<
+  SafelightAPI,
+  | "version"
+  | "extensionId"
+  | "react"
+  | "registerModule"
+  | "registerPanel"
+  | "registerKeybinding"
+  | "registerGridFilter"
+  | "registerGridMenuItem"
+  | "registerSettings"
+  | "registerStylesheet"
+  | "registerSlot"
+  | "settings"
+  | "cursors"
+  | "variables"
+> & {
+  ui: FakeUi & Pick<SafelightAPI["ui"], "onEscape" | "notify">;
+  develop: Pick<SafelightAPI["develop"], "framePoint">;
+  // Core's Dialog returns a portal; the fake renders in place.
+  components: Pick<SafelightAPI["components"], "Thumbnail" | "ContextMenu" | "VirtualGrid"> & { Dialog: typeof Dialog };
+  stores: Pick<SafelightAPI["stores"], "create" | "useCatalogStore" | "useUIStore" | "useThemeStore">;
+  navigation: Pick<SafelightAPI["navigation"], "goTo" | "ownModule" | "current">;
+  keybindings: Pick<SafelightAPI["keybindings"], "matches">;
+  catalog: Pick<
+    SafelightAPI["catalog"],
+    "useVisiblePhotos" | "usePhotoActions" | "useCullingShortcuts" | "requestThumbnail" | "selectByClick"
+  >;
+};
 
 export function createHarness(opts: { photos?: CatalogPhoto[]; variables?: FakeVariables; extensionId?: string } = {}): Harness {
   const variables = opts.variables ?? createFakeVariables();
@@ -195,7 +311,10 @@ export function createHarness(opts: { photos?: CatalogPhoto[]; variables?: FakeV
     slots: [] as SlotContribution[],
     navigations: [] as string[],
     own: { module: null as string | null },
+    shown: { module: "map" },
     escapes: [] as (() => void)[],
+    notices: [] as (string | NoticeOptions)[],
+    selectClicks: [] as { id: string; orderedIds: readonly string[] }[],
     requested: [] as string[],
     relocated: [] as CatalogPhoto[][],
     values: new Map<string, unknown>(),
@@ -205,7 +324,7 @@ export function createHarness(opts: { photos?: CatalogPhoto[]; variables?: FakeV
 
   // select, toggleSelect and selectRange follow core's catalogue store
   // (src/state/catalog-store.ts), minus its cross-window broadcasts.
-  const catalog = create<CatalogState>((set, get) => ({
+  const fakeCatalog = create<FakeCatalogState>((set, get) => ({
     photos: opts.photos ?? [],
     selectedIds: new Set<string>(),
     activePhotoId: null,
@@ -244,10 +363,11 @@ export function createHarness(opts: { photos?: CatalogPhoto[]; variables?: FakeV
       set((s) => ({ photos: s.photos.map((p) => byId.get(p.id) ?? p) }));
     },
   }));
-  const theme = create<ThemeStoreState>(() => ({ activeId: "core.neutral" }));
-  const uiStore = create<UIState>(() => ({ activeModule: "map", detached: new Set<string>() }));
+  const catalog = fakeCatalog as unknown as AppStore<CatalogState>;
+  const theme = create<ActiveIdState>(() => ({ activeId: "core.neutral" }));
+  const uiStore = create<Pick<UIState, "activeModule" | "detached">>(() => ({ activeModule: "map", detached: new Set<string>() }));
 
-  const api: SafelightAPI = {
+  const fake: FakeApi = {
     version: 1,
     extensionId: opts.extensionId ?? "map",
     react: React,
@@ -279,7 +399,13 @@ export function createHarness(opts: { photos?: CatalogPhoto[]; variables?: FakeV
         h.escapes.push(handler);
         return () => void h.escapes.splice(h.escapes.indexOf(handler), 1);
       },
+      notify: (notice) => {
+        h.notices.push(notice);
+        return { update: () => {}, close: () => {} };
+      },
     },
+    // A theme's override shows as the token's name, so a test can tell which token was asked for.
+    cursors: { labels: {}, resolve: (token) => `cursor:${token}` },
     develop: {
       framePoint: (el, clientX, clientY) => {
         const box = el.getBoundingClientRect();
@@ -288,9 +414,20 @@ export function createHarness(opts: { photos?: CatalogPhoto[]; variables?: FakeV
         return { x: (clientX - box.left) / sx, y: (clientY - box.top) / sy };
       },
     },
-    components: { Thumbnail, ContextMenu },
-    stores: { create, useCatalogStore: catalog, useUIStore: uiStore, useThemeStore: theme },
-    navigation: { goTo: (m) => void h.navigations.push(m), ownModule: () => h.own.module },
+    components: { Thumbnail, ContextMenu, Dialog, VirtualGrid },
+    stores: { create, useCatalogStore: catalog, useUIStore: uiStore as unknown as AppStore<UIState>, useThemeStore: theme },
+    navigation: { goTo: (m) => void h.navigations.push(m), ownModule: () => h.own.module, current: () => h.shown.module },
+    // Core's default undo combo, left to a text field the way core leaves it.
+    keybindings: {
+      matches: (e, actionId) =>
+        actionId === "develop.undo" &&
+        e instanceof KeyboardEvent &&
+        e.ctrlKey &&
+        !e.shiftKey &&
+        !e.altKey &&
+        e.key.toLowerCase() === "z" &&
+        !(e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement),
+    },
     catalog: {
       useVisiblePhotos: (options) => {
         const photos = catalog((s) => s.photos);
@@ -308,14 +445,17 @@ export function createHarness(opts: { photos?: CatalogPhoto[]; variables?: FakeV
       }),
       useCullingShortcuts: () => {},
       requestThumbnail: (id) => void h.requested.push(id),
+      // As core takes a click in a photo surface: Shift extends over the
+      // surface's order, Ctrl or Cmd toggles, a plain click selects alone.
+      selectByClick: (id, e, orderedIds) => {
+        h.selectClicks.push({ id, orderedIds });
+        const s = catalog.getState();
+        if (e.shiftKey) s.selectRange(id, [...orderedIds]);
+        else if (e.ctrlKey || e.metaKey) s.toggleSelect(id);
+        else s.select(id);
+      },
     },
     variables: variables.forExtension(opts.extensionId ?? "map"),
   };
-  return {
-    ...h,
-    api,
-    variables,
-    catalog: catalog as unknown as StoreApi<CatalogState>,
-    theme: theme as unknown as StoreApi<ThemeStoreState>,
-  };
+  return { ...h, api: fake as unknown as SafelightAPI, variables, catalog, theme };
 }
