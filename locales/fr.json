@@ -1,0 +1,57 @@
+{
+  "Map": "Carte",
+  "Untagged": "Non géolocalisées",
+  "Go to Map": "Aller à la carte",
+  "Show on map": "Afficher sur la carte",
+  "Set location…": "Définir le lieu…",
+  "Set location… ({count})": "Définir le lieu… ({count})",
+  "Remove location": "Supprimer le lieu",
+  "Remove location ({count})": "Supprimer le lieu ({count})",
+  "Cluster radius": "Rayon de regroupement",
+  "Pixels within which nearby pins merge into a count.": "Distance en pixels en deçà de laquelle les repères voisins se regroupent en un nombre.",
+  "Pin thumbnails": "Vignettes sur les repères",
+  "Draw each photo's preview on its pin; off shows plain dots.": "Affiche l'aperçu de chaque photo sur son repère ; désactivé, de simples points s'affichent.",
+  "Fly to the active photo": "Aller à la photo active",
+  "When the selection changes in the Library or Develop, pan the map to that photo.": "Quand la sélection change dans la Bibliothèque ou le Développement, déplace la carte vers cette photo.",
+  "Overlays": "Calques",
+  "Fit the map to a drawn overlay": "Ajuster la carte à un calque dessiné",
+  "Fit the map to {name}": "Ajuster la carte à {name}",
+  "Zoom to every photo with a location": "Zoomer sur toutes les photos géolocalisées",
+  "Fit to photos": "Ajuster aux photos",
+  "Filter Library to map view": "Filtrer la Bibliothèque sur la vue de la carte",
+  "Nothing to undo": "Rien à annuler",
+  "Undo": "Annuler",
+  "{located} of {total} photos have a location · {inView} in view": {
+    "one": "{located} sur {total} photo géolocalisée · {inView} dans la vue",
+    "other": "{located} sur {total} photos géolocalisées · {inView} dans la vue"
+  },
+  "Every visible photo has a location.": "Toutes les photos visibles sont géolocalisées.",
+  "No photos selected.": "Aucune photo sélectionnée.",
+  "This is where the photo is now.": "C'est l'emplacement actuel de la photo.",
+  "Not a location yet: try 48.8584, 2.2945.": "Ce n'est pas encore un lieu : essayez 48.8584, 2.2945.",
+  "Set location": "Définir le lieu",
+  "Cancel": "Annuler",
+  "Set location for {count} photos": "Définir le lieu de {count} photos",
+  "Latitude, longitude": "Latitude, longitude",
+  "Paste from any map: 48.8584, 2.2945 · 48°51′30″N 2°17′40″E · a Google Maps or OpenStreetMap link.": "Collez depuis n'importe quelle carte : 48.8584, 2.2945 · 48°51′30″N 2°17′40″E · un lien Google Maps ou OpenStreetMap.",
+  "Map style failed to load": "Le style de la carte n'a pas pu se charger",
+  "Map tiles unavailable — offline?": "Tuiles de carte indisponibles — hors ligne ?",
+  "The map could not start.": "La carte n'a pas pu démarrer.",
+  "The map renderer was lost.": "Le moteur de rendu de la carte a été perdu.",
+  "Place selected photos here": "Placer les photos sélectionnées ici",
+  "Place {count} selected photos here": {
+    "one": "Placer {count} photo sélectionnée ici",
+    "other": "Placer {count} photos sélectionnées ici"
+  },
+  "Basic map: the full map couldn't start here (it needs WebGL), so there are no streets. Pins, overlays and geotagging still work.": "Carte simplifiée : la carte complète n'a pas pu démarrer ici (elle nécessite WebGL), il n'y a donc pas de rues. Les repères, les calques et la géolocalisation fonctionnent toujours.",
+  "Try full map": "Essayer la carte complète",
+  "Reload map": "Recharger la carte",
+  "Undo placing {count} photos": {
+    "one": "Annuler le placement de {count} photo",
+    "other": "Annuler le placement de {count} photos"
+  },
+  "Undo removing {count} locations": {
+    "one": "Annuler la suppression de {count} lieu",
+    "other": "Annuler la suppression de {count} lieux"
+  }
+}

@@ -135,6 +135,7 @@ export function MapView({ factory = defaultFactory, draw = drawPinFromUrl, pixel
   const [initFailed, setInitFailed] = React.useState(false);
   const [styleFailed, setStyleFailed] = React.useState(false);
   const prefs = usePrefs();
+  const t = api.i18n.useT();
   const photos = api.catalog.useVisiblePhotos({ without: [FILTER_ID] });
   const located = React.useMemo(() => photos.filter(hasLocation), [photos]);
   const byId = React.useMemo(() => new Map(photos.map((p) => [p.id, p] as const)), [photos]);
@@ -579,8 +580,8 @@ export function MapView({ factory = defaultFactory, draw = drawPinFromUrl, pixel
   const { Button, Text } = ui;
   const { ContextMenu } = api.components;
   const basic = map?.kind === "basic";
-  const notice = styleFailed ? "Map style failed to load" : tileError && !basic ? "Map tiles unavailable — offline?" : null;
-  const fatalNotice = initFailed ? "The map could not start." : rendererLost ? "The map renderer was lost." : null;
+  const notice = styleFailed ? t("Map style failed to load") : tileError && !basic ? t("Map tiles unavailable — offline?") : null;
+  const fatalNotice = initFailed ? t("The map could not start.") : rendererLost ? t("The map renderer was lost.") : null;
   const credits = basic ? LAND_ATTRIBUTION : ATTRIBUTION;
 
   return (
@@ -625,18 +626,18 @@ export function MapView({ factory = defaultFactory, draw = drawPinFromUrl, pixel
               {
                 label:
                   selectedCount === 0
-                    ? "Place selected photos here"
-                    : `Place ${selectedCount} selected ${selectedCount === 1 ? "photo" : "photos"} here`,
+                    ? t("Place selected photos here")
+                    : t("Place {count} selected photos here", { count: selectedCount }),
                 disabled: selectedCount === 0,
                 onClick: () => placeSelectedAt(menu.loc),
               },
               {
-                label: "Set location…",
+                label: t("Set location…"),
                 disabled: selectedCount === 0,
                 onClick: () =>
                   store().getState().setLocationRequest({ ids: [...catalog.getState().selectedIds], initial: menu.loc }),
               },
-              { label: "Fit to photos", onClick: () => store().getState().commands?.fitToPhotos() },
+              { label: t("Fit to photos"), onClick: () => store().getState().commands?.fitToPhotos() },
             ]}
           />
         )}
@@ -658,10 +659,12 @@ export function MapView({ factory = defaultFactory, draw = drawPinFromUrl, pixel
             }}
           >
             <Text tone="secondary">
-              Basic map: the full map couldn't start here (it needs WebGL), so there are no streets. Pins, overlays and geotagging still work.
+              {t(
+                "Basic map: the full map couldn't start here (it needs WebGL), so there are no streets. Pins, overlays and geotagging still work.",
+              )}
             </Text>
             <Button size="sm" variant="ghost" onClick={reload} style={{ flexShrink: 0, whiteSpace: "nowrap" }}>
-              Try full map
+              {t("Try full map")}
             </Button>
           </div>
         )}
@@ -699,7 +702,7 @@ export function MapView({ factory = defaultFactory, draw = drawPinFromUrl, pixel
           >
             <Text tone="secondary">{fatalNotice}</Text>
             <Button size="sm" onClick={reload}>
-              Reload map
+              {t("Reload map")}
             </Button>
           </div>
         )}

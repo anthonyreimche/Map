@@ -1,0 +1,57 @@
+{
+  "Map": "Karte",
+  "Untagged": "Ohne Ortsangabe",
+  "Go to Map": "Zur Karte wechseln",
+  "Show on map": "Auf der Karte zeigen",
+  "Set location…": "Ort festlegen…",
+  "Set location… ({count})": "Ort festlegen… ({count})",
+  "Remove location": "Ort entfernen",
+  "Remove location ({count})": "Ort entfernen ({count})",
+  "Cluster radius": "Gruppierungsradius",
+  "Pixels within which nearby pins merge into a count.": "Pixelabstand, innerhalb dessen benachbarte Markierungen zu einer Zahl zusammengefasst werden.",
+  "Pin thumbnails": "Miniaturen in Markierungen",
+  "Draw each photo's preview on its pin; off shows plain dots.": "Zeigt die Vorschau jedes Fotos in seiner Markierung; ausgeschaltet erscheinen einfache Punkte.",
+  "Fly to the active photo": "Zum aktiven Foto springen",
+  "When the selection changes in the Library or Develop, pan the map to that photo.": "Wenn sich die Auswahl in der Bibliothek oder in Entwickeln ändert, wird die Karte zu diesem Foto verschoben.",
+  "Overlays": "Überlagerungen",
+  "Fit the map to a drawn overlay": "Karte an eine gezeichnete Überlagerung anpassen",
+  "Fit the map to {name}": "Karte an {name} anpassen",
+  "Zoom to every photo with a location": "Auf alle Fotos mit Ortsangabe zoomen",
+  "Fit to photos": "An Fotos anpassen",
+  "Filter Library to map view": "Bibliothek auf Kartenansicht filtern",
+  "Nothing to undo": "Nichts rückgängig zu machen",
+  "Undo": "Rückgängig",
+  "{located} of {total} photos have a location · {inView} in view": {
+    "one": "{located} von {total} Foto mit Ortsangabe · {inView} in der Ansicht",
+    "other": "{located} von {total} Fotos mit Ortsangabe · {inView} in der Ansicht"
+  },
+  "Every visible photo has a location.": "Jedes sichtbare Foto hat eine Ortsangabe.",
+  "No photos selected.": "Keine Fotos ausgewählt.",
+  "This is where the photo is now.": "Hier befindet sich das Foto derzeit.",
+  "Not a location yet: try 48.8584, 2.2945.": "Noch kein Ort: Versuchen Sie 48.8584, 2.2945.",
+  "Set location": "Ort festlegen",
+  "Cancel": "Abbrechen",
+  "Set location for {count} photos": "Ort für {count} Fotos festlegen",
+  "Latitude, longitude": "Breitengrad, Längengrad",
+  "Paste from any map: 48.8584, 2.2945 · 48°51′30″N 2°17′40″E · a Google Maps or OpenStreetMap link.": "Aus einer beliebigen Karte einfügen: 48.8584, 2.2945 · 48°51′30″N 2°17′40″E · ein Google-Maps- oder OpenStreetMap-Link.",
+  "Map style failed to load": "Kartenstil konnte nicht geladen werden",
+  "Map tiles unavailable — offline?": "Kartenkacheln nicht verfügbar – offline?",
+  "The map could not start.": "Die Karte konnte nicht starten.",
+  "The map renderer was lost.": "Der Karten-Renderer ist verloren gegangen.",
+  "Place selected photos here": "Ausgewählte Fotos hier platzieren",
+  "Place {count} selected photos here": {
+    "one": "{count} ausgewähltes Foto hier platzieren",
+    "other": "{count} ausgewählte Fotos hier platzieren"
+  },
+  "Basic map: the full map couldn't start here (it needs WebGL), so there are no streets. Pins, overlays and geotagging still work.": "Einfache Karte: Die vollständige Karte konnte hier nicht starten (sie benötigt WebGL), daher gibt es keine Straßen. Markierungen, Überlagerungen und Geotagging funktionieren weiterhin.",
+  "Try full map": "Vollständige Karte versuchen",
+  "Reload map": "Karte neu laden",
+  "Undo placing {count} photos": {
+    "one": "Platzieren von {count} Foto rückgängig machen",
+    "other": "Platzieren von {count} Fotos rückgängig machen"
+  },
+  "Undo removing {count} locations": {
+    "one": "Entfernen von {count} Ort rückgängig machen",
+    "other": "Entfernen von {count} Orten rückgängig machen"
+  }
+}

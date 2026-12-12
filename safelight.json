@@ -1,17 +1,20 @@
 {
   "id": "map",
   "name": "Map",
-  "version": "2.1.1",
+  "version": "2.2.0",
   "description": "A Map module beside Library and Develop: your geotagged photos as thumbnail pins on a basemap that follows the app theme, drag-to-geotag, a filter that narrows the Library to the map view, and overlays other extensions draw (GPX tracks with GPS Track).",
   "author": "Anthony Reimche",
   "main": "dist/index.js",
   "license": "MIT",
   "categories": ["Modules"],
   "keywords": ["map", "gps", "geotag", "geolocation", "location", "module"],
-  "minAppVersion": "3.2.9",
+  "minAppVersion": "3.2.11",
   "repository": "anthonyreimche/Map",
   "permissions": {
     "network": ["https://tiles.openfreemap.org"],
     "reason": "Downloads map tiles, fonts and sprites from OpenFreeMap to draw the basemap."
+  },
+  "languages": {
+    "available": ["en", "fr", "de", "zh-Hans", "zh-Hant"]
   }
 }

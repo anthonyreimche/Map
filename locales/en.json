@@ -1,0 +1,18 @@
+{
+  "{located} of {total} photos have a location · {inView} in view": {
+    "one": "{located} of {total} photo has a location · {inView} in view",
+    "other": "{located} of {total} photos have a location · {inView} in view"
+  },
+  "Undo placing {count} photos": {
+    "one": "Undo placing {count} photo",
+    "other": "Undo placing {count} photos"
+  },
+  "Undo removing {count} locations": {
+    "one": "Undo removing {count} location",
+    "other": "Undo removing {count} locations"
+  },
+  "Place {count} selected photos here": {
+    "one": "Place {count} selected photo here",
+    "other": "Place {count} selected photos here"
+  }
+}

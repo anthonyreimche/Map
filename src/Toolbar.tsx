@@ -1,12 +1,21 @@
 import { syncInViewFilter } from "./filter";
 import { applyUndo, catalogDeps } from "./geotag";
-import { React, api, ui } from "./rt";
+import { React, api, ui, type Translate } from "./rt";
 import { MODULE_ID, store, useMapStore } from "./store";
 
-const n = (v: number) => v.toLocaleString("en-US");
+const n = (v: number, language = "en-US") => v.toLocaleString(language);
 
-export function countsText(located: number, total: number, inView: number): string {
-  return `${n(located)} of ${n(total)} ${total === 1 ? "photo has" : "photos have"} a location · ${n(inView)} in view`;
+/** The status bar's counts: in English, or through `i18n` in the interface's
+ *  language, its numbers grouped as that language groups them. */
+export function countsText(located: number, total: number, inView: number, i18n?: { t: Translate; language: string }): string {
+  if (!i18n) return `${n(located)} of ${n(total)} ${total === 1 ? "photo has" : "photos have"} a location · ${n(inView)} in view`;
+  const { t, language } = i18n;
+  return t("{located} of {total} photos have a location · {inView} in view", {
+    located: n(located, language),
+    total: n(total, language),
+    inView: n(inView, language),
+    count: total,
+  });
 }
 
 /** True in a pop-out window, which can't reach the main window's Library grid,
@@ -52,6 +61,7 @@ function OverlaysMenu() {
   const [at, setAt] = React.useState<{ x: number; y: number } | null>(null);
   const { Button } = ui;
   const { ContextMenu } = api.components;
+  const t = api.i18n.useT();
 
   if (overlays.length === 0) return null;
   // No wrapper: a block box would set the button on a text baseline, below
@@ -61,14 +71,14 @@ function OverlaysMenu() {
       <Button
         size="sm"
         active={at !== null}
-        aria-label="Overlays"
-        title="Fit the map to a drawn overlay"
+        aria-label={t("Overlays")}
+        title={t("Fit the map to a drawn overlay")}
         onClick={(e) => {
           const r = e.currentTarget.getBoundingClientRect();
           setAt(at ? null : { x: r.left, y: r.bottom + 2 });
         }}
       >
-        Overlays ▾
+        {t("Overlays")} ▾
       </Button>
       {at && (
         <ContextMenu
@@ -78,7 +88,7 @@ function OverlaysMenu() {
           items={overlays.map((o) => {
             // The label may be empty; the key still names the overlay.
             const name = o.label || o.key;
-            return { label: name, title: `Fit the map to ${name}`, onClick: () => store().getState().commands?.fitToOverlay(o.key) };
+            return { label: name, title: t("Fit the map to {name}", { name }), onClick: () => store().getState().commands?.fitToOverlay(o.key) };
           })}
         />
       )}
@@ -91,6 +101,7 @@ export function Toolbar() {
   const undo = useMapStore((s) => s.undo);
   const top = undo[undo.length - 1];
   const { Button, Toggle, Row } = ui;
+  const t = api.i18n.useT();
   useUndoKey();
 
   const setFilter = (v: boolean) => {
@@ -100,15 +111,20 @@ export function Toolbar() {
 
   return (
     <Row gap={6} style={{ padding: "4px 8px", borderBottom: `1px solid ${ui.tokens.border}`, background: ui.tokens.surface1 }}>
-      <Button size="sm" onClick={() => store().getState().commands?.fitToPhotos()} title="Zoom to every photo with a location">
-        Fit to photos
+      <Button size="sm" onClick={() => store().getState().commands?.fitToPhotos()} title={t("Zoom to every photo with a location")}>
+        {t("Fit to photos")}
       </Button>
       <OverlaysMenu />
       {!isDetachedWindow() && (
-        <Toggle checked={filterToView} onChange={setFilter} label="Filter Library to map view" ariaLabel="Filter Library to map view" />
+        <Toggle
+          checked={filterToView}
+          onChange={setFilter}
+          label={t("Filter Library to map view")}
+          ariaLabel={t("Filter Library to map view")}
+        />
       )}
-      <Button size="sm" disabled={!top} onClick={() => void undoLast()} title={top ? top.label : "Nothing to undo"}>
-        {top ? top.label : "Undo"}
+      <Button size="sm" disabled={!top} onClick={() => void undoLast()} title={top ? top.label : t("Nothing to undo")}>
+        {top ? top.label : t("Undo")}
       </Button>
     </Row>
   );

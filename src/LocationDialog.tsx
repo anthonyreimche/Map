@@ -36,6 +36,7 @@ function LocationDialog({ request }: { request: LocationRequest }) {
   const unchanged = !!request.current && text === prefill;
   const { Button, TextInput, Field, Text } = ui;
   const { Dialog } = api.components;
+  const t = api.i18n.useT();
 
   const submit = async () => {
     if (!fix || count === 0 || unchanged || busy) return;
@@ -53,18 +54,18 @@ function LocationDialog({ request }: { request: LocationRequest }) {
   const status =
     failure ??
     (count === 0
-      ? "No photos selected."
+      ? t("No photos selected.")
       : unchanged
-        ? "This is where the photo is now."
+        ? t("This is where the photo is now.")
         : fix
           ? describeFix(fix)
           : text.trim()
-            ? "Not a location yet: try 48.8584, 2.2945."
+            ? t("Not a location yet: try 48.8584, 2.2945.")
             : null);
 
   return (
     <Dialog
-      title="Set location"
+      title={t("Set location")}
       width={380}
       onClose={close}
       onSubmit={() => void submit()}
@@ -73,15 +74,18 @@ function LocationDialog({ request }: { request: LocationRequest }) {
       footer={
         <>
           <Button size="sm" variant="ghost" onClick={close}>
-            Cancel
+            {t("Cancel")}
           </Button>
           <Button size="sm" variant="primary" onClick={() => void submit()} disabled={!fix || count === 0 || unchanged || busy}>
-            {count > 1 ? `Set location for ${count} photos` : "Set location"}
+            {count > 1 ? t("Set location for {count} photos", { count }) : t("Set location")}
           </Button>
         </>
       }
     >
-      <Field label="Latitude, longitude" hint="Paste from any map: 48.8584, 2.2945 · 48°51′30″N 2°17′40″E · a Google Maps or OpenStreetMap link.">
+      <Field
+        label={t("Latitude, longitude")}
+        hint={t("Paste from any map: 48.8584, 2.2945 · 48°51′30″N 2°17′40″E · a Google Maps or OpenStreetMap link.")}
+      >
         <TextInput
           value={text}
           onChange={(v) => {
@@ -89,7 +93,7 @@ function LocationDialog({ request }: { request: LocationRequest }) {
             setFailure(null);
           }}
           placeholder="48.8584, 2.2945"
-          aria-label="Latitude, longitude"
+          aria-label={t("Latitude, longitude")}
           autoFocus
         />
       </Field>

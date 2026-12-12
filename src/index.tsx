@@ -135,7 +135,7 @@ export function activate(host: SafelightAPI, options: ActivateOptions = {}): voi
 
   host.registerGridMenuItem({
     id: MENU_SET,
-    label: (ids) => (ids.length > 1 ? `Set location… (${ids.length})` : "Set location…"),
+    label: (ids) => (ids.length > 1 ? host.i18n.t("Set location… ({count})", { count: ids.length }) : host.i18n.t("Set location…")),
     order: 61,
     onClick: (ids) => {
       const s = store().getState();
@@ -156,7 +156,7 @@ export function activate(host: SafelightAPI, options: ActivateOptions = {}): voi
     id: MENU_REMOVE,
     label: (ids) => {
       const n = photosOf(host, ids).filter(hasLocation).length;
-      return n > 1 ? `Remove location (${n})` : "Remove location";
+      return n > 1 ? host.i18n.t("Remove location ({count})", { count: n }) : host.i18n.t("Remove location");
     },
     order: 62,
     enabled: (ids) => photosOf(host, ids).some(hasLocation),

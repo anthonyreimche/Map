@@ -107,13 +107,17 @@ GPS Track's panel in that spot once GPS Track is installed. A layout saved with
 Map 2.0.0 before GPS Track was installed stays as it is; open the panel from
 the View menu.
 
+## Languages
+
+From 2.2.0, on Safelight 3.2.11 or newer, the Map view, its toolbar, status bar and menus, the Untagged strip, Set location and Preferences ▸ Map follow Safelight's language: English, French, German, Simplified Chinese and Traditional Chinese. The translations are in `locales/`, keyed by the English text. Coordinates keep their N/S/E/W letters, and the map's credits and overlay names stay as their sources give them.
+
 ## Install
 
 Install from the SafeLight **Extensions** window and restart when asked:
 SafeLight only allows the declared network origin after a restart, and until
 then the map shows pins over a blank basemap. Build from source with
 `npm install --legacy-peer-deps && npm run build` (outputs `dist/index.js`).
-Needs SafeLight 3.2.9 or later.
+Needs SafeLight 3.2.11 or later.
 
 Loading this folder through Developer Tools ▸ Extensions works the same way:
 SafeLight reads the declared origin from the folder when it starts, so restart

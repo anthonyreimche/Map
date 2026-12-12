@@ -29,6 +29,7 @@ export function UntaggedStrip() {
   const activePhotoId = catalog((s) => s.activePhotoId);
   const { onContextMenu, overlays } = api.catalog.usePhotoActions();
   api.catalog.useCullingShortcuts({ sizeSteps: false });
+  const t = api.i18n.useT();
   const { Thumbnail, VirtualGrid } = api.components;
 
   const photosRef = React.useRef(photos);
@@ -52,7 +53,7 @@ export function UntaggedStrip() {
   if (photos.length === 0) {
     return (
       <div style={{ height: "100%", minHeight: 48, display: "flex", alignItems: "center", justifyContent: "center" }}>
-        <ui.Text tone="muted">Every visible photo has a location.</ui.Text>
+        <ui.Text tone="muted">{t("Every visible photo has a location.")}</ui.Text>
       </div>
     );
   }

@@ -3,7 +3,7 @@
 // catalogue only), and remember what they held for the session undo.
 
 import type { GpsFix } from "./geo";
-import { api } from "./rt";
+import { api, type Translate } from "./rt";
 import type { CatalogPhoto } from "./safelight";
 import { store, type UndoEntry } from "./store";
 
@@ -16,6 +16,8 @@ export interface GeotagDeps {
   photos(): readonly CatalogPhoto[];
   relocate(updated: CatalogPhoto[]): Promise<void>;
   pushUndo(entry: UndoEntry): void;
+  /** Words the undo button's label in the interface's language; English without it. */
+  t?: Translate;
 }
 
 export function fixOf(p: CatalogPhoto): GpsFix | null {
@@ -36,8 +38,10 @@ export function withoutFix(p: CatalogPhoto): CatalogPhoto {
 }
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
-export const placeLabel = (n: number) => `Undo placing ${plural(n, "photo", "photos")}`;
-export const removeLabel = (n: number) => `Undo removing ${plural(n, "location", "locations")}`;
+export const placeLabel = (n: number, t?: Translate) =>
+  t ? t("Undo placing {count} photos", { count: n }) : `Undo placing ${plural(n, "photo", "photos")}`;
+export const removeLabel = (n: number, t?: Translate) =>
+  t ? t("Undo removing {count} locations", { count: n }) : `Undo removing ${plural(n, "location", "locations")}`;
 
 async function write(
   updates: readonly { before: CatalogPhoto; after: CatalogPhoto }[],
@@ -62,7 +66,7 @@ export async function applyPlacements(placements: readonly Placement[], label: s
 export async function place(ids: readonly string[], fix: GpsFix, deps: GeotagDeps): Promise<number> {
   const known = new Set(deps.photos().map((p) => p.id));
   const placements = ids.filter((id) => known.has(id)).map((id) => ({ id, fix }));
-  return applyPlacements(placements, placeLabel(placements.length), deps);
+  return applyPlacements(placements, placeLabel(placements.length, deps.t), deps);
 }
 
 export async function removeLocation(ids: readonly string[], deps: GeotagDeps): Promise<number> {
@@ -71,7 +75,7 @@ export async function removeLocation(ids: readonly string[], deps: GeotagDeps): 
     .photos()
     .filter((p) => wanted.has(p.id) && fixOf(p) !== null)
     .map((before) => ({ before, after: withoutFix(before) }));
-  return write(updates, removeLabel(updates.length), deps);
+  return write(updates, removeLabel(updates.length, deps.t), deps);
 }
 
 /** Restore the fixes an entry recorded. Not itself undoable. */
@@ -93,5 +97,6 @@ export function catalogDeps(): GeotagDeps {
     photos: () => catalog.getState().photos,
     relocate: (updated) => catalog.getState().relocatePhotos(updated),
     pushUndo: (entry) => store().getState().pushUndo(entry),
+    t: api.i18n.t,
   };
 }

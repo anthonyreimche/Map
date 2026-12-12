@@ -364,7 +364,7 @@ function he(e) {
 		exif: i
 	};
 }
-var ge = (e, t, n) => `${e} ${e === 1 ? t : n}`, _e = (e) => `Undo placing ${ge(e, "photo", "photos")}`, ve = (e) => `Undo removing ${ge(e, "location", "locations")}`;
+var ge = (e, t, n) => `${e} ${e === 1 ? t : n}`, _e = (e, t) => t ? t("Undo placing {count} photos", { count: e }) : `Undo placing ${ge(e, "photo", "photos")}`, ve = (e, t) => t ? t("Undo removing {count} locations", { count: e }) : `Undo removing ${ge(e, "location", "locations")}`;
 async function ye(e, t, n) {
 	return e.length === 0 ? 0 : (await n.relocate(e.map((e) => e.after)), n.pushUndo({
 		label: t,
@@ -386,14 +386,14 @@ async function xe(e, t, n) {
 		id: e,
 		fix: t
 	}));
-	return be(i, _e(i.length), n);
+	return be(i, _e(i.length, n.t), n);
 }
 async function Se(e, t) {
 	let n = new Set(e), r = t.photos().filter((e) => n.has(e.id) && pe(e) !== null).map((e) => ({
 		before: e,
 		after: he(e)
 	}));
-	return ye(r, ve(r.length), t);
+	return ye(r, ve(r.length, t.t), t);
 }
 async function Ce(e, t) {
 	let n = new Map(t.photos().map((e) => [e.id, e])), r = [];
@@ -408,7 +408,8 @@ function we() {
 	return {
 		photos: () => e.getState().photos,
 		relocate: (t) => e.getState().relocatePhotos(t),
-		pushUndo: (e) => F().getState().pushUndo(e)
+		pushUndo: (e) => F().getState().pushUndo(e),
+		t: A.i18n.t
 	};
 }
 //#endregion
@@ -525,7 +526,7 @@ function ze() {
 	}, []), e ? /* @__PURE__ */ k.createElement(Be, { request: e }) : null;
 }
 function Be({ request: e }) {
-	let t = k.useMemo(() => e.initial ? Le(e.initial) : "", [e.initial]), [n, r] = k.useState(t), [i, a] = k.useState(null), [o, s] = k.useState(!1), c = Ie(n), l = e.ids.length, u = !!e.current && n === t, { Button: d, TextInput: f, Field: p, Text: m } = j, { Dialog: h } = A.components, g = async () => {
+	let t = k.useMemo(() => e.initial ? Le(e.initial) : "", [e.initial]), [n, r] = k.useState(t), [i, a] = k.useState(null), [o, s] = k.useState(!1), c = Ie(n), l = e.ids.length, u = !!e.current && n === t, { Button: d, TextInput: f, Field: p, Text: m } = j, { Dialog: h } = A.components, g = A.i18n.useT(), _ = async () => {
 		if (!(!c || l === 0 || u || o)) {
 			s(!0), a(null);
 			try {
@@ -534,39 +535,39 @@ function Be({ request: e }) {
 				a(e instanceof Error ? e.message : String(e)), s(!1);
 			}
 		}
-	}, _ = i ?? (l === 0 ? "No photos selected." : u ? "This is where the photo is now." : c ? L(c) : n.trim() ? "Not a location yet: try 48.8584, 2.2945." : null);
+	}, v = i ?? (l === 0 ? g("No photos selected.") : u ? g("This is where the photo is now.") : c ? L(c) : n.trim() ? g("Not a location yet: try 48.8584, 2.2945.") : null);
 	return /* @__PURE__ */ k.createElement(h, {
-		title: "Set location",
+		title: g("Set location"),
 		width: 380,
 		onClose: Re,
-		onSubmit: () => void g(),
+		onSubmit: () => void _(),
 		dismissOnBackdrop: !1,
 		footer: /* @__PURE__ */ k.createElement(k.Fragment, null, /* @__PURE__ */ k.createElement(d, {
 			size: "sm",
 			variant: "ghost",
 			onClick: Re
-		}, "Cancel"), /* @__PURE__ */ k.createElement(d, {
+		}, g("Cancel")), /* @__PURE__ */ k.createElement(d, {
 			size: "sm",
 			variant: "primary",
-			onClick: () => void g(),
+			onClick: () => void _(),
 			disabled: !c || l === 0 || u || o
-		}, l > 1 ? `Set location for ${l} photos` : "Set location"))
+		}, l > 1 ? g("Set location for {count} photos", { count: l }) : g("Set location")))
 	}, /* @__PURE__ */ k.createElement(p, {
-		label: "Latitude, longitude",
-		hint: "Paste from any map: 48.8584, 2.2945 · 48°51′30″N 2°17′40″E · a Google Maps or OpenStreetMap link."
+		label: g("Latitude, longitude"),
+		hint: g("Paste from any map: 48.8584, 2.2945 · 48°51′30″N 2°17′40″E · a Google Maps or OpenStreetMap link.")
 	}, /* @__PURE__ */ k.createElement(f, {
 		value: n,
 		onChange: (e) => {
 			r(e), a(null);
 		},
 		placeholder: "48.8584, 2.2945",
-		"aria-label": "Latitude, longitude",
+		"aria-label": g("Latitude, longitude"),
 		autoFocus: !0
-	})), _ && /* @__PURE__ */ k.createElement(m, {
+	})), v && /* @__PURE__ */ k.createElement(m, {
 		tone: "secondary",
 		role: "status",
 		selectable: !0
-	}, _));
+	}, v));
 }
 //#endregion
 //#region src/dnd.ts
@@ -45535,9 +45536,16 @@ function Xn(e) {
 }
 //#endregion
 //#region src/Toolbar.tsx
-var Zn = (e) => e.toLocaleString("en-US");
-function Qn(e, t, n) {
-	return `${Zn(e)} of ${Zn(t)} ${t === 1 ? "photo has" : "photos have"} a location · ${Zn(n)} in view`;
+var Zn = (e, t = "en-US") => e.toLocaleString(t);
+function Qn(e, t, n, r) {
+	if (!r) return `${Zn(e)} of ${Zn(t)} ${t === 1 ? "photo has" : "photos have"} a location · ${Zn(n)} in view`;
+	let { t: i, language: a } = r;
+	return i("{located} of {total} photos have a location · {inView} in view", {
+		located: Zn(e, a),
+		total: Zn(t, a),
+		inView: Zn(n, a),
+		count: t
+	});
 }
 function $n() {
 	return A.navigation.ownModule() !== null;
@@ -45562,12 +45570,12 @@ function tr() {
 	}, []);
 }
 function nr() {
-	let e = le((e) => e.overlays), [t, n] = k.useState(null), { Button: r } = j, { ContextMenu: i } = A.components;
+	let e = le((e) => e.overlays), [t, n] = k.useState(null), { Button: r } = j, { ContextMenu: i } = A.components, a = A.i18n.useT();
 	return e.length === 0 ? null : /* @__PURE__ */ k.createElement(k.Fragment, null, /* @__PURE__ */ k.createElement(r, {
 		size: "sm",
 		active: t !== null,
-		"aria-label": "Overlays",
-		title: "Fit the map to a drawn overlay",
+		"aria-label": a("Overlays"),
+		title: a("Fit the map to a drawn overlay"),
 		onClick: (e) => {
 			let r = e.currentTarget.getBoundingClientRect();
 			n(t ? null : {
@@ -45575,7 +45583,7 @@ function nr() {
 				y: r.bottom + 2
 			});
 		}
-	}, "Overlays ▾"), t && /* @__PURE__ */ k.createElement(i, {
+	}, a("Overlays"), " ▾"), t && /* @__PURE__ */ k.createElement(i, {
 		x: t.x,
 		y: t.y,
 		onClose: () => n(null),
@@ -45583,14 +45591,14 @@ function nr() {
 			let t = e.label || e.key;
 			return {
 				label: t,
-				title: `Fit the map to ${t}`,
+				title: a("Fit the map to {name}", { name: t }),
 				onClick: () => F().getState().commands?.fitToOverlay(e.key)
 			};
 		})
 	}));
 }
 function rr() {
-	let e = le((e) => e.filterToView), t = le((e) => e.undo), n = t[t.length - 1], { Button: r, Toggle: i, Row: a } = j;
+	let e = le((e) => e.filterToView), t = le((e) => e.undo), n = t[t.length - 1], { Button: r, Toggle: i, Row: a } = j, o = A.i18n.useT();
 	return tr(), /* @__PURE__ */ k.createElement(a, {
 		gap: 6,
 		style: {
@@ -45601,20 +45609,20 @@ function rr() {
 	}, /* @__PURE__ */ k.createElement(r, {
 		size: "sm",
 		onClick: () => F().getState().commands?.fitToPhotos(),
-		title: "Zoom to every photo with a location"
-	}, "Fit to photos"), /* @__PURE__ */ k.createElement(nr, null), !$n() && /* @__PURE__ */ k.createElement(i, {
+		title: o("Zoom to every photo with a location")
+	}, o("Fit to photos")), /* @__PURE__ */ k.createElement(nr, null), !$n() && /* @__PURE__ */ k.createElement(i, {
 		checked: e,
 		onChange: (e) => {
 			F().getState().setFilterToView(e), fe();
 		},
-		label: "Filter Library to map view",
-		ariaLabel: "Filter Library to map view"
+		label: o("Filter Library to map view"),
+		ariaLabel: o("Filter Library to map view")
 	}), /* @__PURE__ */ k.createElement(r, {
 		size: "sm",
 		disabled: !n,
 		onClick: () => void er(),
-		title: n ? n.label : "Nothing to undo"
-	}, n ? n.label : "Undo"));
+		title: n ? n.label : o("Nothing to undo")
+	}, n ? n.label : o("Undo")));
 }
 //#endregion
 //#region src/MapView.tsx
@@ -45654,25 +45662,25 @@ function xr(e, t) {
 	n && e.fitBounds(n, or, sr);
 }
 function Sr({ factory: e = kn, draw: t = zn, pixelRatio: n }) {
-	let r = k.useRef(null), i = k.useRef(null), [a, o] = k.useState(null), [s, c] = k.useState(!1), [l, u] = k.useState(0), [d, f] = k.useState(!1), [p, m] = k.useState(!1), h = Jn(), g = A.catalog.useVisiblePhotos({ without: [ue] }), _ = k.useMemo(() => g.filter(S), [g]), v = k.useMemo(() => new Map(g.map((e) => [e.id, e])), [g]), y = A.stores.useCatalogStore, b = y((e) => e.selectedIds), C = y((e) => e.activePhotoId), w = A.stores.useThemeStore((e) => e.activeId), T = le((e) => e.overlayData), E = le((e) => e.tileError), O = le((e) => e.rendererLost), { onContextMenu: ee, overlays: M } = A.catalog.usePhotoActions(), [te, N] = k.useState(null), [ne, P] = k.useState(null), re = k.useCallback(() => P(null), []), ie = k.useRef(_);
-	ie.current = _;
-	let ae = k.useRef(v);
+	let r = k.useRef(null), i = k.useRef(null), [a, o] = k.useState(null), [s, c] = k.useState(!1), [l, u] = k.useState(0), [d, f] = k.useState(!1), [p, m] = k.useState(!1), h = Jn(), g = A.i18n.useT(), _ = A.catalog.useVisiblePhotos({ without: [ue] }), v = k.useMemo(() => _.filter(S), [_]), y = k.useMemo(() => new Map(_.map((e) => [e.id, e])), [_]), b = A.stores.useCatalogStore, C = b((e) => e.selectedIds), w = b((e) => e.activePhotoId), T = A.stores.useThemeStore((e) => e.activeId), E = le((e) => e.overlayData), O = le((e) => e.tileError), ee = le((e) => e.rendererLost), { onContextMenu: M, overlays: te } = A.catalog.usePhotoActions(), [N, ne] = k.useState(null), [P, re] = k.useState(null), ie = k.useCallback(() => re(null), []), ae = k.useRef(v);
 	ae.current = v;
-	let oe = k.useRef(h);
-	oe.current = h;
-	let se = k.useRef(n);
-	se.current = n;
-	let ce = k.useRef(1), de = k.useRef(1), pe = k.useRef(null), me = k.useRef(null), he = k.useRef(/* @__PURE__ */ new Set()), ge = k.useRef(w), _e = k.useRef(null), ve = k.useRef(null), ye = k.useRef(null), be = k.useRef(void 0), Se = k.useRef(null), Ce = k.useCallback((e, t) => {
-		let n = ae.current.get(t);
+	let oe = k.useRef(y);
+	oe.current = y;
+	let se = k.useRef(h);
+	se.current = h;
+	let ce = k.useRef(n);
+	ce.current = n;
+	let de = k.useRef(1), pe = k.useRef(1), me = k.useRef(null), he = k.useRef(null), ge = k.useRef(/* @__PURE__ */ new Set()), _e = k.useRef(T), ve = k.useRef(null), ye = k.useRef(null), be = k.useRef(null), Se = k.useRef(void 0), Ce = k.useRef(null), Te = k.useCallback((e, t) => {
+		let n = oe.current.get(t);
 		if (n) {
 			if (!n.thumbnailUrl) {
-				he.current.add(t), A.catalog.requestThumbnail(t);
+				ge.current.add(t), A.catalog.requestThumbnail(t);
 				return;
 			}
-			he.current.delete(t), me.current?.request(t, n.thumbnailUrl, (n) => {
-				if (Se.current !== e) return;
+			ge.current.delete(t), he.current?.request(t, n.thumbnailUrl, (n) => {
+				if (Ce.current !== e) return;
 				let r = Fn(t);
-				e.hasImage(r) ? e.updateImage(r, n) : e.addImage(r, n, de.current);
+				e.hasImage(r) ? e.updateImage(r, n) : e.addImage(r, n, pe.current);
 			});
 		}
 	}, []);
@@ -45682,9 +45690,9 @@ function Sr({ factory: e = kn, draw: t = zn, pixelRatio: n }) {
 		let a = !1, s = null, l = null, d = null;
 		F().getState().setRendererLost(!1), F().getState().setTileError(!1), f(!1), m(!1);
 		let p = $e(U(Qe()));
-		pe.current = p, ge.current = w;
-		let h = Yn(A.settings.get), g = h ?? ir, _ = se.current ?? _r(r.current);
-		return ce.current = _, de.current = _, me.current = Ln({
+		me.current = p, _e.current = T;
+		let h = Yn(A.settings.get), g = h ?? ir, _ = ce.current ?? _r(r.current);
+		return de.current = _, pe.current = _, he.current = Ln({
 			draw: t,
 			border: p.pinBorder,
 			pixelRatio: _
@@ -45696,24 +45704,24 @@ function Sr({ factory: e = kn, draw: t = zn, pixelRatio: n }) {
 				e.remove();
 				return;
 			}
-			s = e, Se.current = e;
+			s = e, Ce.current = e;
 			let t = !1, n = !1, r = () => {
 				let t = e.getBounds(), n = F().getState();
-				n.setBounds(t), n.setCounts(n.located, n.total, fr(ie.current, t)), n.filterToView && fe();
+				n.setBounds(t), n.setCounts(n.located, n.total, fr(ae.current, t)), n.filterToView && fe();
 			};
 			e.on("ready", () => {
 				t = !0;
 				let i = F().getState().overlayData;
-				vr(e, p, oe.current, ie.current, i), e.setFilter(Et, Nt([...y.getState().selectedIds])), ve.current = {
-					clusterRadius: oe.current.clusterRadius,
-					pinThumbnails: oe.current.pinThumbnails
-				}, ye.current = hr(ie.current), be.current = i, c(!0), r(), h || xr(e, ie.current), e.kind === "full" && !n && (d = setTimeout(() => F().getState().setTileError(!0), dr));
+				vr(e, p, se.current, ae.current, i), e.setFilter(Et, Nt([...b.getState().selectedIds])), ye.current = {
+					clusterRadius: se.current.clusterRadius,
+					pinThumbnails: se.current.pinThumbnails
+				}, be.current = hr(ae.current), Se.current = i, c(!0), r(), h || xr(e, ae.current), e.kind === "full" && !n && (d = setTimeout(() => F().getState().setTileError(!0), dr));
 			}), e.onImageMissing((t) => {
 				let n = In(t);
 				if (!n) return;
-				let { pinFill: r, pinBorder: i } = pe.current ?? p;
-				e.hasImage(t) || e.addImage(t, Rn(48, de.current, r, i), de.current), Ce(e, n);
-			}), e.on("movestart", re), e.on("moveend", () => {
+				let { pinFill: r, pinBorder: i } = me.current ?? p;
+				e.hasImage(t) || e.addImage(t, Rn(48, pe.current, r, i), pe.current), Te(e, n);
+			}), e.on("movestart", ie), e.on("moveend", () => {
 				r(), l && clearTimeout(l), l = setTimeout(() => {
 					let t = e.getCenter();
 					Xn({
@@ -45731,7 +45739,7 @@ function Sr({ factory: e = kn, draw: t = zn, pixelRatio: n }) {
 			}), e.onSourceLoaded((e) => {
 				e === "openmaptiles" && (n = !0, d && clearTimeout(d), F().getState().setTileError(!1));
 			}), e.on("webglcontextlost", () => F().getState().setRendererLost(!0)), e.on("webglcontextrestored", () => u((e) => e + 1)), F().getState().setCommands({
-				fitToPhotos: () => xr(e, ie.current),
+				fitToPhotos: () => xr(e, ae.current),
 				fitToOverlay: (t) => {
 					let n = F().getState().overlays.find((e) => e.key === t)?.bounds;
 					n && e.fitBounds({
@@ -45742,25 +45750,25 @@ function Sr({ factory: e = kn, draw: t = zn, pixelRatio: n }) {
 				},
 				focus: (t) => {
 					let n = new Set(t);
-					xr(e, ie.current.filter((e) => n.has(e.id)));
+					xr(e, ae.current.filter((e) => n.has(e.id)));
 				}
 			}), o(e);
 		}).catch(() => {
 			a || f(!0);
 		}), () => {
-			a = !0, Se.current = null, l && clearTimeout(l), d && clearTimeout(d), F().getState().setCommands(null), s?.remove(), me.current = null, o(null), c(!1);
+			a = !0, Ce.current = null, l && clearTimeout(l), d && clearTimeout(d), F().getState().setCommands(null), s?.remove(), he.current = null, o(null), c(!1);
 		};
 	}, [
 		e,
 		t,
 		l,
-		Ce,
-		re
+		Te,
+		ie
 	]), k.useEffect(() => {
 		if (!a) return;
 		let e = r.current, t = () => {
 			let t = n ?? _r(e);
-			Math.abs(t - ce.current) < .001 || (ce.current = t, a.setPixelRatio(t));
+			Math.abs(t - de.current) < .001 || (de.current = t, a.setPixelRatio(t));
 		}, i = null, o = () => {
 			t(), s();
 		}, s = () => {
@@ -45773,67 +45781,67 @@ function Sr({ factory: e = kn, draw: t = zn, pixelRatio: n }) {
 		};
 	}, [a, n]), k.useEffect(() => {
 		if (!a || !s) return;
-		let e = hr(_);
-		ye.current !== e && (br(a, _), ye.current = e);
+		let e = hr(v);
+		be.current !== e && (br(a, v), be.current = e);
 		let t = F().getState();
-		t.setCounts(_.length, g.length, fr(_, t.bounds));
-		for (let e of [...he.current]) Ce(a, e);
+		t.setCounts(v.length, _.length, fr(v, t.bounds));
+		for (let e of [...ge.current]) Te(a, e);
 	}, [
 		a,
 		s,
-		_,
-		g.length,
-		Ce
+		v,
+		_.length,
+		Te
 	]), k.useEffect(() => {
-		a && s && a.setFilter(Et, Nt([...b]));
+		a && s && a.setFilter(Et, Nt([...C]));
 	}, [
 		a,
 		s,
-		b
+		C
 	]), k.useEffect(() => {
-		a && s && be.current !== T && (a.setData(yt, T.lines), a.setData(bt, T.points), be.current = T);
+		a && s && Se.current !== E && (a.setData(yt, E.lines), a.setData(bt, E.points), Se.current = E);
 	}, [
 		a,
 		s,
-		T
+		E
 	]), k.useEffect(() => {
 		let e = F().getState();
-		if (!C) {
+		if (!w) {
 			e.handledActiveId !== null && e.setHandledActiveId(null);
 			return;
 		}
-		if (!a || !s || !h.flyToActive || e.handledActiveId === C) return;
-		e.setHandledActiveId(C);
-		let t = v.get(C), n = t && x(t);
+		if (!a || !s || !h.flyToActive || e.handledActiveId === w) return;
+		e.setHandledActiveId(w);
+		let t = y.get(w), n = t && x(t);
 		n && a.easeTo(n, Math.max(a.getZoom(), ar), ur);
 	}, [
 		a,
 		s,
-		C,
+		w,
 		h.flyToActive,
-		v
+		y
 	]), k.useEffect(() => {
-		if (!a || !s || ge.current === w) return;
-		ge.current = w;
+		if (!a || !s || _e.current === T) return;
+		_e.current = T;
 		let e = $e(U(Qe()));
-		pe.current = e, a.setStyle(ht(e)), yr(a, e, oe.current, ie.current, T), a.setFilter(Et, Nt([...y.getState().selectedIds])), ve.current = {
-			clusterRadius: oe.current.clusterRadius,
-			pinThumbnails: oe.current.pinThumbnails
-		}, ye.current = hr(ie.current), be.current = T, me.current?.setBorder(e.pinBorder);
-		for (let e of ie.current) a.hasImage(Fn(e.id)) && Ce(a, e.id);
+		me.current = e, a.setStyle(ht(e)), yr(a, e, se.current, ae.current, E), a.setFilter(Et, Nt([...b.getState().selectedIds])), ye.current = {
+			clusterRadius: se.current.clusterRadius,
+			pinThumbnails: se.current.pinThumbnails
+		}, be.current = hr(ae.current), Se.current = E, he.current?.setBorder(e.pinBorder);
+		for (let e of ae.current) a.hasImage(Fn(e.id)) && Te(a, e.id);
 	}, [
 		a,
 		s,
-		w,
 		T,
-		Ce
+		E,
+		Te
 	]), k.useEffect(() => {
-		if (!a || !s || !pe.current) return;
-		let e = ve.current;
-		e && e.clusterRadius === h.clusterRadius && e.pinThumbnails === h.pinThumbnails || (yr(a, pe.current, h, ie.current, T), a.setFilter(Et, Nt([...y.getState().selectedIds])), ve.current = {
+		if (!a || !s || !me.current) return;
+		let e = ye.current;
+		e && e.clusterRadius === h.clusterRadius && e.pinThumbnails === h.pinThumbnails || (yr(a, me.current, h, ae.current, E), a.setFilter(Et, Nt([...b.getState().selectedIds])), ye.current = {
 			clusterRadius: h.clusterRadius,
 			pinThumbnails: h.pinThumbnails
-		}, ye.current = hr(ie.current), be.current = T);
+		}, be.current = hr(ae.current), Se.current = E);
 	}, [
 		a,
 		s,
@@ -45851,24 +45859,24 @@ function Sr({ factory: e = kn, draw: t = zn, pixelRatio: n }) {
 			e.setPendingFit(null), e.commands.fitToOverlay(t);
 		}
 	}, [a, s]);
-	let Te = (e) => {
+	let Ee = (e) => {
 		let t = r.current;
 		return t ? A.develop.framePoint(t, e.clientX, e.clientY) : {
 			x: e.clientX,
 			y: e.clientY
 		};
-	}, Ee = (e) => i.current?.contains(e.target) ?? !1, De = () => F().getState().setHandledActiveId(y.getState().activePhotoId), Oe = (e, t) => {
-		A.catalog.selectByClick(e, t, ie.current.map((e) => e.id)), De();
-	}, ke = (e) => {
-		s && Ee(e) && (_e.current = Te(e));
+	}, De = (e) => i.current?.contains(e.target) ?? !1, Oe = () => F().getState().setHandledActiveId(b.getState().activePhotoId), ke = (e, t) => {
+		A.catalog.selectByClick(e, t, ae.current.map((e) => e.id)), Oe();
 	}, Ae = (e) => {
-		if (!a || !s || !Ee(e)) return;
-		let t = Te(e), n = _e.current;
+		s && De(e) && (ve.current = Ee(e));
+	}, je = (e) => {
+		if (!a || !s || !De(e)) return;
+		let t = Ee(e), n = ve.current;
 		if (n && Math.hypot(t.x - n.x, t.y - n.y) > cr) return;
-		P(null);
+		re(null);
 		let r = a.hitTest(t.x, t.y, [Dt])[0];
 		if (r?.id) {
-			Oe(r.id, e);
+			ke(r.id, e);
 			return;
 		}
 		let i = a.hitTest(t.x, t.y, [wt])[0];
@@ -45879,47 +45887,47 @@ function Sr({ factory: e = kn, draw: t = zn, pixelRatio: n }) {
 				n && a.fitBounds(n, or, e);
 			}).catch(() => {});
 		}
-	}, je = (e) => {
-		if (!a || !s || !Ee(e)) return;
-		let t = Te(e), n = a.hitTest(t.x, t.y, [Dt])[0];
-		n?.id ? (y.getState().select(n.id), A.navigation.goTo("develop")) : a.easeTo(a.unproject(t.x, t.y), a.getZoom() + 1, ur / 2);
 	}, Me = (e) => {
-		if (!a || !s || !Ee(e)) return;
-		let t = Te(e), n = a.hitTest(t.x, t.y, [Dt])[0];
+		if (!a || !s || !De(e)) return;
+		let t = Ee(e), n = a.hitTest(t.x, t.y, [Dt])[0];
+		n?.id ? (b.getState().select(n.id), A.navigation.goTo("develop")) : a.easeTo(a.unproject(t.x, t.y), a.getZoom() + 1, ur / 2);
+	}, Ne = (e) => {
+		if (!a || !s || !De(e)) return;
+		let t = Ee(e), n = a.hitTest(t.x, t.y, [Dt])[0];
 		if (n?.id) {
-			P(null), ee(n.id, e), De();
+			re(null), M(n.id, e), Oe();
 			return;
 		}
-		e.preventDefault(), P({
+		e.preventDefault(), re({
 			x: e.clientX,
 			y: e.clientY,
 			loc: gr(a, t)
 		});
-	}, Ne = (e) => {
-		if (!a || !s || !Ee(e)) {
-			N(null);
+	}, Pe = (e) => {
+		if (!a || !s || !De(e)) {
+			ne(null);
 			return;
 		}
 		if (e.buttons !== 0) {
-			a.setCursor(A.cursors.resolve("panning")), N(null);
+			a.setCursor(A.cursors.resolve("panning")), ne(null);
 			return;
 		}
-		let t = Te(e), n = a.hitTest(t.x, t.y, [Dt])[0], r = n ? null : a.hitTest(t.x, t.y, [wt])[0];
+		let t = Ee(e), n = a.hitTest(t.x, t.y, [Dt])[0], r = n ? null : a.hitTest(t.x, t.y, [wt])[0];
 		a.setCursor(A.cursors.resolve(n || r ? "pointer" : "pan"));
-		let i = n?.id ? v.get(n.id) : void 0;
-		N(i ? {
+		let i = n?.id ? y.get(n.id) : void 0;
+		ne(i ? {
 			x: t.x,
 			y: t.y,
 			text: pr(i)
 		} : null);
-	}, Pe = (e) => {
-		e.dataTransfer.types.includes("application/x-safelight-photos") && (e.preventDefault(), e.dataTransfer.dropEffect = "copy");
 	}, Fe = (e) => {
+		e.dataTransfer.types.includes("application/x-safelight-photos") && (e.preventDefault(), e.dataTransfer.dropEffect = "copy");
+	}, I = (e) => {
 		if (!a) return;
 		let t = He(e.dataTransfer);
 		if (t.length === 0) return;
 		e.preventDefault();
-		let n = gr(a, Te(e));
+		let n = gr(a, Ee(e));
 		xe(t, {
 			lat: n.lat,
 			lon: n.lon
@@ -45927,17 +45935,17 @@ function Sr({ factory: e = kn, draw: t = zn, pixelRatio: n }) {
 			message: mr(e),
 			tone: "error"
 		}));
-	}, I = (e) => {
-		xe([...y.getState().selectedIds], {
+	}, Ie = (e) => {
+		xe([...b.getState().selectedIds], {
 			lat: e.lat,
 			lon: e.lon
 		}, we()).catch((e) => A.ui.notify({
 			message: mr(e),
 			tone: "error"
 		}));
-	}, Ie = () => {
+	}, Le = () => {
 		F().getState().setRendererLost(!1), f(!1), u((e) => e + 1);
-	}, Le = b.size, { Button: L, Text: Re } = j, { ContextMenu: Be } = A.components, Ve = a?.kind === "basic", Ue = p ? "Map style failed to load" : E && !Ve ? "Map tiles unavailable — offline?" : null, We = d ? "The map could not start." : O ? "The map renderer was lost." : null, Ge = Ve ? it : rt;
+	}, L = C.size, { Button: Re, Text: Be } = j, { ContextMenu: Ve } = A.components, Ue = a?.kind === "basic", We = p ? g("Map style failed to load") : O && !Ue ? g("Map tiles unavailable — offline?") : null, Ge = d ? g("The map could not start.") : ee ? g("The map renderer was lost.") : null, R = Ue ? it : rt;
 	return /* @__PURE__ */ k.createElement("div", { style: {
 		position: "relative",
 		flex: 1,
@@ -45953,14 +45961,14 @@ function Sr({ factory: e = kn, draw: t = zn, pixelRatio: n }) {
 			overflow: "hidden",
 			background: j.tokens.surface0
 		},
-		onPointerDown: ke,
-		onClick: Ae,
-		onDoubleClick: je,
-		onContextMenu: Me,
-		onMouseMove: Ne,
-		onMouseLeave: () => N(null),
-		onDragOver: Pe,
-		onDrop: Fe
+		onPointerDown: Ae,
+		onClick: je,
+		onDoubleClick: Me,
+		onContextMenu: Ne,
+		onMouseMove: Pe,
+		onMouseLeave: () => ne(null),
+		onDragOver: Fe,
+		onDrop: I
 	}, /* @__PURE__ */ k.createElement("div", {
 		ref: i,
 		"data-testid": "map-canvas",
@@ -45968,40 +45976,40 @@ function Sr({ factory: e = kn, draw: t = zn, pixelRatio: n }) {
 			position: "absolute",
 			inset: 0
 		}
-	}), te && /* @__PURE__ */ k.createElement("div", { style: {
+	}), N && /* @__PURE__ */ k.createElement("div", { style: {
 		position: "absolute",
-		left: te.x + 12,
-		top: te.y + 12,
+		left: N.x + 12,
+		top: N.y + 12,
 		pointerEvents: "none",
 		padding: "3px 6px",
 		borderRadius: 3,
 		background: j.tokens.surface1,
 		border: `1px solid ${j.tokens.border}`,
 		whiteSpace: "nowrap"
-	} }, /* @__PURE__ */ k.createElement(Re, null, te.text)), ne && /* @__PURE__ */ k.createElement(Be, {
-		x: ne.x,
-		y: ne.y,
-		onClose: re,
+	} }, /* @__PURE__ */ k.createElement(Be, null, N.text)), P && /* @__PURE__ */ k.createElement(Ve, {
+		x: P.x,
+		y: P.y,
+		onClose: ie,
 		items: [
 			{
-				label: Le === 0 ? "Place selected photos here" : `Place ${Le} selected ${Le === 1 ? "photo" : "photos"} here`,
-				disabled: Le === 0,
-				onClick: () => I(ne.loc)
+				label: L === 0 ? g("Place selected photos here") : g("Place {count} selected photos here", { count: L }),
+				disabled: L === 0,
+				onClick: () => Ie(P.loc)
 			},
 			{
-				label: "Set location…",
-				disabled: Le === 0,
+				label: g("Set location…"),
+				disabled: L === 0,
 				onClick: () => F().getState().setLocationRequest({
-					ids: [...y.getState().selectedIds],
-					initial: ne.loc
+					ids: [...b.getState().selectedIds],
+					initial: P.loc
 				})
 			},
 			{
-				label: "Fit to photos",
+				label: g("Fit to photos"),
 				onClick: () => F().getState().commands?.fitToPhotos()
 			}
 		]
-	}), Ve && /* @__PURE__ */ k.createElement("div", {
+	}), Ue && /* @__PURE__ */ k.createElement("div", {
 		role: "note",
 		style: {
 			position: "absolute",
@@ -46016,15 +46024,15 @@ function Sr({ factory: e = kn, draw: t = zn, pixelRatio: n }) {
 			gap: 8,
 			alignItems: "center"
 		}
-	}, /* @__PURE__ */ k.createElement(Re, { tone: "secondary" }, "Basic map: the full map couldn't start here (it needs WebGL), so there are no streets. Pins, overlays and geotagging still work."), /* @__PURE__ */ k.createElement(L, {
+	}, /* @__PURE__ */ k.createElement(Be, { tone: "secondary" }, g("Basic map: the full map couldn't start here (it needs WebGL), so there are no streets. Pins, overlays and geotagging still work.")), /* @__PURE__ */ k.createElement(Re, {
 		size: "sm",
 		variant: "ghost",
-		onClick: Ie,
+		onClick: Le,
 		style: {
 			flexShrink: 0,
 			whiteSpace: "nowrap"
 		}
-	}, "Try full map")), Ue && /* @__PURE__ */ k.createElement("div", {
+	}, g("Try full map"))), We && /* @__PURE__ */ k.createElement("div", {
 		role: "status",
 		style: {
 			position: "absolute",
@@ -46038,7 +46046,7 @@ function Sr({ factory: e = kn, draw: t = zn, pixelRatio: n }) {
 			gap: 8,
 			alignItems: "center"
 		}
-	}, /* @__PURE__ */ k.createElement(Re, { tone: "secondary" }, Ue)), We && /* @__PURE__ */ k.createElement("div", { style: {
+	}, /* @__PURE__ */ k.createElement(Be, { tone: "secondary" }, We)), Ge && /* @__PURE__ */ k.createElement("div", { style: {
 		position: "absolute",
 		inset: 0,
 		display: "flex",
@@ -46047,10 +46055,10 @@ function Sr({ factory: e = kn, draw: t = zn, pixelRatio: n }) {
 		justifyContent: "center",
 		gap: 8,
 		background: j.tokens.surface0
-	} }, /* @__PURE__ */ k.createElement(Re, { tone: "secondary" }, We), /* @__PURE__ */ k.createElement(L, {
+	} }, /* @__PURE__ */ k.createElement(Be, { tone: "secondary" }, Ge), /* @__PURE__ */ k.createElement(Re, {
 		size: "sm",
-		onClick: Ie
-	}, "Reload map")), /* @__PURE__ */ k.createElement("div", { style: {
+		onClick: Le
+	}, g("Reload map"))), /* @__PURE__ */ k.createElement("div", { style: {
 		position: "absolute",
 		right: 4,
 		bottom: 4,
@@ -46059,15 +46067,15 @@ function Sr({ factory: e = kn, draw: t = zn, pixelRatio: n }) {
 		background: `color-mix(in srgb, ${j.tokens.surface0} 70%, transparent)`,
 		lineHeight: 1.4,
 		whiteSpace: "nowrap"
-	} }, /* @__PURE__ */ k.createElement(Re, {
+	} }, /* @__PURE__ */ k.createElement(Be, {
 		tone: "secondary",
 		size: "xs"
-	}, Ge.map((e, t) => /* @__PURE__ */ k.createElement(k.Fragment, { key: e.href }, t > 0 && " · ", /* @__PURE__ */ k.createElement("a", {
+	}, R.map((e, t) => /* @__PURE__ */ k.createElement(k.Fragment, { key: e.href }, t > 0 && " · ", /* @__PURE__ */ k.createElement("a", {
 		href: e.href,
 		target: "_blank",
 		rel: "noreferrer",
 		style: { color: "inherit" }
-	}, e.label)))))), M, /* @__PURE__ */ k.createElement(ze, null));
+	}, e.label)))))), te, /* @__PURE__ */ k.createElement(ze, null));
 }
 //#endregion
 //#region src/overlay-watch.ts
@@ -46095,8 +46103,11 @@ function Dr(e, t = () => !0) {
 //#endregion
 //#region src/StatusBar.tsx
 function Or() {
-	let e = le((e) => e.located), t = le((e) => e.total), n = le((e) => e.inView);
-	return /* @__PURE__ */ k.createElement("span", null, Qn(e, t, n));
+	let e = le((e) => e.located), t = le((e) => e.total), n = le((e) => e.inView), r = A.i18n.useT(), i = A.i18n.useLanguage();
+	return /* @__PURE__ */ k.createElement("span", null, Qn(e, t, n, {
+		t: r,
+		language: i
+	}));
 }
 //#endregion
 //#region src/UntaggedStrip.tsx
@@ -46104,25 +46115,25 @@ var kr = "safelight-map-untagged", Ar = `.${kr} { width: 100%; height: 100%; }`,
 function Lr() {
 	let e = A.catalog.useVisiblePhotos({ without: [ue] }), t = k.useMemo(() => e.filter((e) => !S(e)), [e]), n = A.stores.useCatalogStore, r = n((e) => e.selectedIds), i = n((e) => e.activePhotoId), { onContextMenu: a, overlays: o } = A.catalog.usePhotoActions();
 	A.catalog.useCullingShortcuts({ sizeSteps: !1 });
-	let { Thumbnail: s, VirtualGrid: c } = A.components, l = k.useRef(t);
-	l.current = t;
-	let u = k.useCallback((e, t) => A.catalog.selectByClick(e, t, l.current.map((e) => e.id)), []), d = k.useCallback((e, t) => {
+	let s = A.i18n.useT(), { Thumbnail: c, VirtualGrid: l } = A.components, u = k.useRef(t);
+	u.current = t;
+	let d = k.useCallback((e, t) => A.catalog.selectByClick(e, t, u.current.map((e) => e.id)), []), f = k.useCallback((e, t) => {
 		let r = n.getState().selectedIds;
 		Ue(t.dataTransfer, r.has(e) ? [...r] : [e]);
-	}, [n]), f = k.useCallback((e, t) => void n.getState().setRating(e, t), [n]);
+	}, [n]), p = k.useCallback((e, t) => void n.getState().setRating(e, t), [n]);
 	return t.length === 0 ? /* @__PURE__ */ k.createElement("div", { style: {
 		height: "100%",
 		minHeight: 48,
 		display: "flex",
 		alignItems: "center",
 		justifyContent: "center"
-	} }, /* @__PURE__ */ k.createElement(j.Text, { tone: "muted" }, "Every visible photo has a location.")) : /* @__PURE__ */ k.createElement("div", {
+	} }, /* @__PURE__ */ k.createElement(j.Text, { tone: "muted" }, s("Every visible photo has a location."))) : /* @__PURE__ */ k.createElement("div", {
 		"data-testid": "untagged-strip",
 		style: {
 			height: "100%",
 			position: "relative"
 		}
-	}, /* @__PURE__ */ k.createElement(c, {
+	}, /* @__PURE__ */ k.createElement(l, {
 		items: t,
 		direction: "horizontal",
 		rows: 1,
@@ -46133,15 +46144,15 @@ function Lr() {
 		overscan: Pr,
 		getKey: Ir,
 		className: kr,
-		renderCell: (e, t, n) => /* @__PURE__ */ k.createElement(s, {
+		renderCell: (e, t, n) => /* @__PURE__ */ k.createElement(c, {
 			photo: e,
 			selected: r.has(e.id),
 			active: e.id === i,
 			size: n.height,
-			onClick: u,
+			onClick: d,
 			onContextMenu: a,
-			onRatingChange: f,
-			onDragStart: d
+			onRatingChange: p,
+			onDragStart: f
 		})
 	}), o);
 }
@@ -46217,7 +46228,7 @@ function Jr(e, t = {}) {
 		component: ze
 	}), e.registerGridMenuItem({
 		id: Hr,
-		label: (e) => e.length > 1 ? `Set location… (${e.length})` : "Set location…",
+		label: (t) => t.length > 1 ? e.i18n.t("Set location… ({count})", { count: t.length }) : e.i18n.t("Set location…"),
 		order: 61,
 		onClick: (t) => {
 			let n = F().getState();
@@ -46236,7 +46247,7 @@ function Jr(e, t = {}) {
 		id: Ur,
 		label: (t) => {
 			let n = Yr(e, t).filter(S).length;
-			return n > 1 ? `Remove location (${n})` : "Remove location";
+			return n > 1 ? e.i18n.t("Remove location ({count})", { count: n }) : e.i18n.t("Remove location");
 		},
 		order: 62,
 		enabled: (t) => Yr(e, t).some(S),
